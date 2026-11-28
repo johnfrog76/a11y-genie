@@ -13,11 +13,12 @@ const doc = readFileSync(new URL("../../docs/CLI.md", import.meta.url), "utf8");
 /** The flags `rules` takes. Its parser is inline in `rulesCommand`, so the first test holds this list to it. */
 const RULES_FLAGS = ["tags", "json"];
 
-/** Every command that works today, with the flags its parser accepts. `prompt` takes none. */
+/** Every command that works today, with the flags its parser accepts. `cards` and `prompt` take none. */
 const COMMANDS: Record<string, string[]> = {
   scan: Object.keys(SCAN_FLAGS),
   check: Object.keys(CHECK_FLAGS),
   narrate: Object.keys(NARRATE_FLAGS),
+  cards: [],
   rules: RULES_FLAGS,
   prompt: [],
 };
@@ -93,7 +94,7 @@ describe("docs/CLI.md", () => {
   });
 
   it("does not document a command that does not work yet", () => {
-    for (const coming of ["cards", "checklist", "ignore", "report"]) {
+    for (const coming of ["checklist", "ignore", "report"]) {
       expect(doc, coming).not.toMatch(new RegExp(`^### \`${coming}\``, "m"));
     }
   });

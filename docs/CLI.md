@@ -25,10 +25,11 @@ nothing scanned or written.
 | [`scan`](#scan) | Loads each page, in each state, runs axe-core and A11y Genie's own checks, and writes a scan | yes |
 | [`check`](#check) | Scans as `scan` does, then compares with an earlier scan: new, still open, fixed | yes |
 | [`narrate`](#narrate) | Presses the keys of a flow and writes what a screen reader would say after each | yes |
+| [`cards`](#cards) | Writes one card per finding of a stored scan, worst first | no |
 | [`rules`](#rules) | Lists every rule A11y Genie runs | no |
 | [`prompt`](#prompt) | Prints the prompt file for a coding agent | no |
 
-`--help` also names four commands marked *coming, none works yet*. They are not documented here.
+`--help` also names three commands marked *coming, none works yet*. They are not documented here.
 
 ### `scan`
 
@@ -95,6 +96,27 @@ are about pages and rules, and it adds `--flow`. A flow is at most 200 steps.
 
 Exit 0: no unnamed step. Exit 1: one, or a flow that stopped before its last step (the transcript says why).
 Exit 2: a refusal. The step grammar is in [STEPS.md](STEPS.md).
+
+### `cards`
+
+Writes one card per finding of a stored scan into its folder, as `cards/<name>.md`, worst first. A finding is one
+rule on one page, with every element it hit. Each card has a title, a type (`Bug` for a violation, `Task` for
+advice), the rule, the fix and the elements, quoted from the page, and ends with the line
+`a11y-genie:<finding-id>`.
+
+```sh
+a11y-genie cards [<scan>]
+```
+
+```sh
+a11y-genie cards "<the folder scan wrote>"
+a11y-genie cards
+```
+
+`<scan>` is a scan folder, or the `scan.json` in it. Without it, `cards` reads the latest scan of the only site in
+the scans folder, and refuses when the folder holds scans of more than one site. It takes no flag, and needs no
+browser and no network. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)). The
+card's shape and its file name are in [ARCHITECTURE.md](ARCHITECTURE.md), *Cards*.
 
 ### `rules`
 

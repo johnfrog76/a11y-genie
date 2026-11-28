@@ -23,9 +23,9 @@ Gaps G6 and G7 are security limits. [SECURITY.md](../SECURITY.md) lists them too
 
 **Status: open. The hand-off is not built yet.**
 
-A11y Genie will be able to turn findings into cards for a team's work tracker (the planned `cards` command).
-Today it writes only the files of a scan (`scan.json` and `report.md`), and there is no `cards` command. When it
-exists, a card that has been filed will not be updated by a later scan: the tracker it hands cards to can make a
+`a11y-genie cards` writes one card per finding as a Markdown file in the scan folder, and a person or an agent
+files it. The hand-off that files the cards in a team's work tracker is planned, not built. When it exists, a card
+that has been filed will not be updated by a later scan: the tracker it hands cards to can make a
 card, and nothing in it adds to one already filed. So the answers to the questions of a manual checklist, and a
 rescan's *fixed*, will not reach a card that is already there.
 
@@ -121,10 +121,8 @@ These are planned and not built yet. Each one comes off this list in the same ch
 - **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
-- **Finding cards.** A `cards` command that writes one Markdown card per finding, ready to paste into a work
-  tracker.
-- **The hand-off to a team's tracker.** Filing those cards in a work tracker for you, not only writing them as
-  files.
+- **The hand-off to a team's tracker.** Filing the cards `a11y-genie cards` writes in a work tracker for you, not
+  only writing them as files.
 - **The checklist and ignores.** A guided checklist of the questions a scan cannot answer, asked page by page
   with your answers kept on the scan; and a way to set a finding aside with a reason, which every report still
   shows.
