@@ -1,10 +1,11 @@
 /**
- * `a11y-genie narrate <url> --flow "<steps>"` (spec 4.1, 6.6): drives the flow by the keyboard in the hardened
+ * `a11y-genie narrate <url> --flow "<steps>"` (docs/STEPS.md and docs/ARCHITECTURE.md, *Narration*): drives the flow by the keyboard in the hardened
  * browser context, reads each step back from the accessibility tree (src/narrate.ts), prints the transcript,
  * and writes the scan folder with `narration/flow.txt` in it. It shares the flags and the files of `scan`
  * (src/scan-command.ts), without the ones that make no sense for a flow: `--states`, `--config` and `--tags`.
  */
 
+import { printRunBanner } from "./banner.js";
 import { FLOW_NAME, MAX_FLOW_STEPS } from "./narrate.js";
 import { Refusal } from "./refusal.js";
 import { pageKeyOf } from "./map-axe.js";
@@ -61,6 +62,7 @@ export async function narrateCommand(args: string[], helpHint: string): Promise<
     workflows: [{ name: FLOW_NAME, page, steps }],
     narrateOnly: true,
   };
+  printRunBanner(prepared.json);
   const record = await runPrepared(prepared);
   const folder = writeScan(prepared, record);
   finish(record, prepared, scanLines(record, prepared, folder));

@@ -13,7 +13,7 @@ import { expectTextGolden, normalise } from "../helpers/goldens.js";
 import { validate } from "../helpers/json-schema.js";
 import { neverClaimViolations } from "../helpers/never-claim.js";
 
-// Narrated workflows (spec 6.6, C10) in the machine's real Chrome: the transcript of workflow.html against its
+// Narrated workflows (docs/ARCHITECTURE.md, *Narration*) in the machine's real Chrome: the transcript of workflow.html against its
 // golden, what a press of Enter, Space or a click produced (a live region, a dialog, focus), a step with no
 // name, a step that fails, and page text that is hostile. Skipped, and says so, where Chrome is not installed.
 const hasBrowser = await testBrowserIsInstalled();
@@ -163,6 +163,16 @@ describe.skipIf(!hasBrowser)("narrate (skipped where the test browser is not ins
       expect(steps[3]?.produced).toEqual([{ kind: "live", spoken: "Updated at noon." }]);
     });
 
+    it("a live region inside another is said once, and two separate regions are said twice", async () => {
+      const nested = await narrate("narrate-nested-live.html", "Tab; Enter");
+      expect(nested.workflows[0]?.steps[1]?.produced).toEqual([{ kind: "live", spoken: "Saved" }]);
+      const siblings = await narrate("narrate-nested-live.html", "Tab; Tab; Enter");
+      expect(siblings.workflows[0]?.steps[2]?.produced).toEqual([
+        { kind: "live", spoken: "First saved, status" },
+        { kind: "live", spoken: "Second saved, status" },
+      ]);
+    });
+
     it("Space and a click are read as Enter is", async () => {
       const record = await narrate("narrate-press.html", "Tab; Tab; Space; click button 'Refresh'");
       const steps = record.workflows[0]?.steps ?? [];
@@ -187,6 +197,15 @@ describe.skipIf(!hasBrowser)("narrate (skipped where the test browser is not ins
       // The flow goes on, on the new page.
       expect(steps[2]).toMatchObject({ spoken: "Save, button" });
       expect(away.workflows[0]?.notScanned).toBeUndefined();
+    });
+
+    it("a reload at the same address is a new page, and the flow goes on", async () => {
+      const record = await narrate("narrate-reload.html", "Tab to button 'Reload'; Enter; Tab; Tab");
+      const steps = record.workflows[0]?.steps ?? [];
+      expect(record.workflows[0]?.notScanned).toBeUndefined();
+      expect(steps).toHaveLength(4);
+      expect(steps[1]?.produced).toEqual([{ kind: "page", spoken: "Reloading page, document" }]);
+      expect(steps.slice(2).map((step) => step.spoken)).toEqual(["Reload, button", "Next, button"]);
     });
 
     it("a menu button that opens says its new state", async () => {

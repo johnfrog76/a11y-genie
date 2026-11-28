@@ -352,7 +352,7 @@ footer {
 <p class="meta">90 rules ran on this page: axe-core 0.0.0, its default rule set, and A11y Genie's own checks, in chrome 0.0.0.0.</p>
 </header>
 <nav aria-label="Sections of this report">
-<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#fixed">Fixed since the earlier scan</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
+<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#fixed">Fixed since the earlier scan</a></li><li><a href="#cards">Cards</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
 </nav>
 <main id="main" tabindex="-1">
 <p>Compared with the scan of 31 December 1999 at 00:00 UTC: 1 fixed, 1 new, 2 still open. Only new problems count against this change.</p>
@@ -484,6 +484,13 @@ footer {
 <h2 id="fixed">Fixed since the earlier scan</h2>
 <ul class="fixed"><li><p><strong>Image with no text alternative</strong> on <code>impact-mix.html</code>: 1 element (<code>img</code>). Gone since the scan of 1 January 2000 at 00:00 UTC.</p>
 <p class="label">Finding <code>axe/image-alt@impact-mix.html</code></p></li></ul>
+</section>
+<section aria-labelledby="cards">
+<h2 id="cards">Cards</h2>
+<p>One card per finding, worst first. <code>a11y-genie cards</code> writes them into the <code>cards</code> folder beside this report.</p>
+<ol>
+<li>Bug: Elements must meet minimum color contrast ratio thresholds on impact-mix.html (<code>cards/axe-color-contrast-impact-mix.html-6aa9b7cc.md</code>)</li><li>Bug: Heading levels should only increase by one on impact-mix.html (<code>cards/axe-heading-order-impact-mix.html-f510472c.md</code>)</li><li>Bug: Headings should not be empty on impact-mix.html (<code>cards/axe-empty-heading-impact-mix.html-946316d3.md</code>)</li>
+</ol>
 </section>
 <section aria-labelledby="cannot-see">
 <h2 id="cannot-see">What this scan cannot see</h2>

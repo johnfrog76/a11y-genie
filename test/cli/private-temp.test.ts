@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
+import { processesIn } from "../helpers/processes-in.js";
 import { channelArgs } from "../helpers/test-browser.js";
 import { testBrowserIsInstalled } from "../helpers/browser-guard.js";
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
+import { builtCli } from "../helpers/built-cli.js";
 
 // Each a11y-genie process makes a temp folder of its own and removes it when it ends (src/private-temp.ts).
 // These run the built command with a "shared" temp folder of the test's own, and look in it afterwards.
-const cli = new URL("../../dist/cli.js", import.meta.url).pathname;
+const cli = builtCli();
 const diskFull = new URL("../fixtures/preload/disk-full.mjs", import.meta.url).pathname;
 const hasBrowser = await testBrowserIsInstalled();
 
@@ -45,6 +47,18 @@ function start(args: string[], shared: string, scans: string, nodeArgs: string[]
 const MISSING = ["scan", "http://127.0.0.1:8/", "--browser-channel", "msedge"];
 
 describe("the private temp folder", () => {
+  it("a temp folder that cannot be made is a refusal with one Error: and one Hint: line, and only for a browser command", async () => {
+    const missing = join(folder(), "not-there");
+    const scan = await start(["scan", "http://127.0.0.1:8/"], missing, folder()).done;
+    expect(scan.status).toBe(2);
+    expect(scan.stderr.trim().split("\n")).toEqual([
+      `Error: cannot make a temp folder in ${missing} (ENOENT)`,
+      "Hint: point TMPDIR at a folder that exists and that you may write to.",
+    ]);
+    expect((await start(["--version"], missing, folder()).done).status).toBe(0);
+    expect((await start(["rules"], missing, folder()).done).status).toBe(0);
+  });
+
   it("a run that needs no browser leaves nothing in the shared temp folder", async () => {
     const shared = folder();
     expect((await start(["--version"], shared, folder()).done).status).toBe(0);
@@ -80,23 +94,41 @@ describe.skipIf(!hasBrowser)("a run with a browser (skipped where the test brows
     await server.close();
   });
 
-  async function waitForProfile(shared: string): Promise<void> {
+  // Browser processes whose command line names this test's shared temp folder: the ones the child started.
+  function browsersIn(shared: string): string[] {
+    return processesIn(shared).map((found) => found.command);
+  }
+
+  // Waits for this run's own browser, not for a profile folder or a socket an earlier test left: the browser
+  // process is up once its command line names the shared folder, and the page request has arrived once the
+  // hanging server holds a connection beyond the ones it held before this run started.
+  async function waitForBrowser(shared: string, heldBefore: number): Promise<void> {
     const deadline = Date.now() + 20_000;
-    const profiles = () =>
-      readdirSync(shared)
-        .filter((name) => name.startsWith("a11y-genie-"))
-        .flatMap((name) => readdirSync(join(shared, name)))
-        .filter((name) => name.startsWith("playwright_chromiumdev_profile-"));
-    while (profiles().length === 0 || held.size === 0) {
+    // Windows has no `ps`, so there only the page request is waited for.
+    while ((process.platform !== "win32" && browsersIn(shared).length === 0) || held.size <= heldBefore) {
       if (Date.now() > deadline) throw new Error("the scan never reached the page");
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
 
+  // Starts a scan of the hanging page and waits until its browser is up. The scan is stopped if it never gets
+  // there, so a failed wait never leaves a scan or its browser running.
+  async function startHanging(shared: string) {
+    const heldBefore = held.size;
+    const run = start(["scan", `http://127.0.0.1:${hangPort}/`], shared, folder());
+    try {
+      await waitForBrowser(shared, heldBefore);
+    } catch (error) {
+      run.child.kill("SIGKILL");
+      await run.done;
+      throw error;
+    }
+    return run;
+  }
+
   it("the browser's profile lands in the process's own folder, not beside it", async () => {
     const shared = folder();
-    const { child, done } = start(["scan", `http://127.0.0.1:${hangPort}/`], shared, folder());
-    await waitForProfile(shared);
+    const { child, done } = await startHanging(shared);
     const top = readdirSync(shared);
     expect(top).toHaveLength(1);
     expect(top[0]).toMatch(/^a11y-genie-/);
@@ -121,17 +153,42 @@ describe.skipIf(!hasBrowser)("a run with a browser (skipped where the test brows
 
   it("Ctrl-C (exit 130) leaves nothing in the shared temp folder", async () => {
     const shared = folder();
-    const { child, done } = start(["scan", `http://127.0.0.1:${hangPort}/`], shared, folder());
-    await waitForProfile(shared);
+    const { child, done } = await startHanging(shared);
     child.kill("SIGINT");
     expect((await done).status).toBe(130);
     expect(readdirSync(shared)).toEqual([]);
   });
 
+  // SIGTERM is not delivered on Windows, and SIGHUP there arrives only when the console window closes, so a
+  // test cannot send either to a spawned process: both skip on win32.
+  const signalCases = [
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const;
+  for (const [signal, code] of signalCases) {
+    it.skipIf(process.platform === "win32")(
+      `${signal} (exit ${code}) leaves no temp folder and no browser (skipped on win32, which does not deliver it)`,
+      async () => {
+        const shared = folder();
+        const { child, done } = await startHanging(shared);
+        expect(browsersIn(shared).length, "the browser is up").toBeGreaterThan(0);
+        child.kill(signal);
+        const result = await done;
+        expect(result.status).toBe(code);
+        expect(readdirSync(shared)).toEqual([]);
+        // The browser is closed before the command exits, but give the system a moment to reap it.
+        const deadline = Date.now() + 5_000;
+        while (browsersIn(shared).length > 0 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expect(browsersIn(shared)).toEqual([]);
+      },
+    );
+  }
+
   it("a killed run (SIGKILL) leaves at most one folder, named a11y-genie-*", async () => {
     const shared = folder();
-    const { child, done } = start(["scan", `http://127.0.0.1:${hangPort}/`], shared, folder());
-    await waitForProfile(shared);
+    const { child, done } = await startHanging(shared);
     child.kill("SIGKILL");
     await done;
     // The browser it started may take a moment to notice; whatever is left is inside the one folder.

@@ -2,6 +2,7 @@ import { readdirSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type LaunchOptions } from "playwright-core";
+import { playwrightCoreVersion } from "./chromium-download.js";
 import { onInterrupted } from "./interrupt.js";
 import { Refusal } from "./refusal.js";
 
@@ -26,7 +27,50 @@ export const CHANNEL_NAMES: Record<BrowserChannel, string> = {
  */
 export const NO_BROWSER_ENV = "A11Y_GENIE_TEST_NO_BROWSER";
 
+/**
+ * For tests only: set to `1` to launch Playwright's headless shell (`chromium-headless-shell`, a plain
+ * executable) wherever a run would launch Playwright's Chromium (`channel: "chromium"`, an app bundle on
+ * macOS, which shows in the Dock at every launch). It changes nothing for `chrome` or `msedge`, launches
+ * nothing new and never downloads. A person never needs it; it is not in `--help`. See docs/ARCHITECTURE.md
+ * (*Which browser the tests launch*).
+ */
+export const HEADLESS_SHELL_ENV = "A11Y_GENIE_TEST_HEADLESS_SHELL";
+
+/** The one place that reads HEADLESS_SHELL_ENV: whether a launch of `channel` runs the headless shell. */
+export function runsHeadlessShell(channel: BrowserChannel): boolean {
+  return channel === "chromium" && process.env[HEADLESS_SHELL_ENV] === "1";
+}
+
+/** What `scan.json`'s `engine.browser` calls the browser that ran: the channel, or the headless shell. */
+export function engineBrowserName(channel: BrowserChannel): string {
+  return runsHeadlessShell(channel) ? "chromium-headless-shell" : channel;
+}
+
 export type Launcher = (options: LaunchOptions) => Promise<Browser>;
+
+/** Where `--offline` sends every connection that is not to this machine: a port nothing answers on. */
+export const OFFLINE_PROXY = "http://127.0.0.1:9";
+
+/**
+ * The launch switches `--offline` adds, so that nothing the browser itself starts leaves the machine either
+ * (docs/ARCHITECTURE.md, *--offline at the launch*). Every connection goes to `proxy`, which refuses it, except
+ * to this machine, which Chrome never sends through a proxy. WebRTC may not send UDP the proxy cannot carry, and
+ * no name is looked up except `localhost` and `*.localhost` (the loopback addresses are kept as they are). The
+ * page's own requests off the machine are also stopped and noted by src/context.ts, as before.
+ */
+export function offlineSwitches(proxy: string = OFFLINE_PROXY): string[] {
+  return [
+    `--proxy-server=${proxy}`,
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.*, EXCLUDE [::1]",
+  ];
+}
+
+/** How to launch, beyond the channel. */
+export interface LaunchChoice {
+  /** `--offline`: launch with `offlineSwitches()`. */
+  offline?: boolean | undefined;
+}
 
 export function isBrowserChannel(value: string): value is BrowserChannel {
   return (BROWSER_CHANNELS as readonly string[]).includes(value);
@@ -70,6 +114,15 @@ export function noBrowserRefusal(channel: BrowserChannel): BrowserNotFound {
   return new BrowserNotFound(channel, error, hints[channel]);
 }
 
+/** The headless shell, asked for by HEADLESS_SHELL_ENV, is not installed. Only tests reach it. */
+export function noHeadlessShellRefusal(): BrowserNotFound {
+  return new BrowserNotFound(
+    "chromium",
+    `Playwright's headless shell is not installed on this machine, and ${HEADLESS_SHELL_ENV}=1 asks for it.`,
+    `install it once: npx playwright-core@${playwrightCoreVersion()} install chromium, or unset ${HEADLESS_SHELL_ENV}.`,
+  );
+}
+
 /** The temp folders playwright-core makes for a launch, by their name's start. */
 const PLAYWRIGHT_TEMP_PREFIXES = ["playwright_chromiumdev_profile-", "playwright-artifacts-"];
 
@@ -110,29 +163,41 @@ function removeFoldersLeftBy(before: Set<string>): void {
  * downloading are `withChosenBrowser()` in src/browser-choice.ts.
  *
  * Every launch is `chromium.launch()`, never `launchPersistentContext()`: playwright-core makes a
- * new, empty profile folder in the system temp folder for each launch and deletes it when the
- * browser closes. The person's own browser profile, cookies, extensions and sign-ins are never
+ * new, empty profile folder in this run's private temp folder (src/private-temp.ts) for each launch
+ * and deletes it when the browser closes. The person's own browser profile, cookies, extensions and sign-ins are never
  * opened. See docs/ARCHITECTURE.md.
  */
 export async function withBrowser<T>(
   channel: BrowserChannel,
   use: (browser: Browser) => Promise<T>,
   launcher: Launcher = (options) => chromium.launch(options),
+  launch: LaunchChoice = {},
 ): Promise<T> {
   if (process.env[NO_BROWSER_ENV] === "1") throw noBrowserRefusal(channel);
 
+  const shell = runsHeadlessShell(channel);
   const before = playwrightTempFolders();
   let browser: Browser;
   try {
-    browser = await launcher({ channel, headless: true, handleSIGINT: false });
+    browser = await launcher({
+      // No channel and headless is playwright-core's headless shell (checked at 1.65.1); only tests ask for it.
+      ...(shell ? {} : { channel }),
+      headless: true,
+      ...(launch.offline === true ? { args: offlineSwitches() } : {}),
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
+    });
   } catch (error) {
     removeFoldersLeftBy(before);
-    if (isNotInstalledError(error)) throw noBrowserRefusal(channel);
+    if (isNotInstalledError(error)) throw shell ? noHeadlessShellRefusal() : noBrowserRefusal(channel);
     throw error;
   }
 
-  // Ctrl-C closes the browser, which deletes its profile folder, and then exits 130 (src/interrupt.ts).
-  // playwright-core's own handler is off (`handleSIGINT: false`) so there is one, ours, and it sets the code.
+  // Ctrl-C, a plain kill and a closed terminal close the browser, which deletes its profile folder, and then
+  // exit 130, 143 or 129 (src/interrupt.ts). playwright-core's own handlers are off (`handleSIGINT`,
+  // `handleSIGTERM` and `handleSIGHUP` are all true by default) so there is one, ours, and it sets the code:
+  // its own SIGTERM and SIGHUP handlers close every browser on their own, racing ours to close the same one.
   const forget = onInterrupted(() => browser.close());
   try {
     return await use(browser);

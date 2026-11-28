@@ -1,6 +1,6 @@
 /**
  * Reading an earlier `scan.json`: `check`'s `--baseline`, and plain `scan`'s previous scan of the site. Either is a
- * file this run did not write, so it is untrusted input (spec 8A.1): it is held to the size limit on `scan.json`,
+ * file this run did not write, so it is untrusted input (docs/ARCHITECTURE.md, *Hostile pages*): it is held to the size limit on `scan.json`,
  * parsed as JSON and nothing else, checked against `schema/scan-1.json` before any field is read, and only then
  * used. Nothing in it is run, and nothing of it is printed except through `printable`, by the caller.
  */
@@ -12,13 +12,13 @@ import { scanSchema, validate } from "./json-schema.js";
 import { printableLine } from "./printable.js";
 import { Refusal } from "./refusal.js";
 import type { ScanRecord } from "./scan-record.js";
-import { originKey } from "./scans-folder.js";
+import { oldOriginKey, originKey } from "./scans-folder.js";
 
 /** The major version of `scan.json` this version reads. */
 export const SCHEMA_MAJOR = 1;
 
 const BASELINE_HINT =
-  "give a scan.json that a11y-genie scan wrote, or the scan folder it is in, such as <scans>/localhost-5173/2026-11-19T20-14-03Z.";
+  "give a scan.json that a11y-genie scan wrote, or the scan folder it is in, such as <scans>/http_localhost-5173/2026-11-19T20-14-03Z.";
 
 /** A path as a refusal may print it: one line, its controls stripped, and cut. */
 function shown(path: string): string {
@@ -27,6 +27,8 @@ function shown(path: string): string {
 
 /** Reads the file in chunks, and stops past `limit` bytes, so a larger file is found without reading it all. */
 function readCapped(path: string, limit: number): Buffer | "too large" | "not a file" {
+  // Looked at before it is opened: opening a pipe waits for a writer, which would hang the command.
+  if (!statSync(path).isFile()) return "not a file";
   const fd = openSync(path, "r");
   try {
     const stat = fstatSync(fd);
@@ -83,7 +85,7 @@ export function readScanFile(path: string, flag: string, limit: number = LIMITS.
   if (Number(major) !== SCHEMA_MAJOR) {
     throw new Refusal(
       `${flag} is a scan.json of schema ${major}, and this version of A11y Genie reads schema ${SCHEMA_MAJOR} (${SCHEMA_MAJOR}.x).`,
-      `scan again with this version to make a baseline it can read, or run the version that wrote it.`,
+      `scan again with this version, or run the version that wrote it.`,
     );
   }
   const problems = validate(scanSchema(), data);
@@ -113,13 +115,8 @@ export function readScanFile(path: string, flag: string, limit: number = LIMITS.
 /** A scan folder's name: its start time, with `-2`, `-3` when two began the same second (src/scans-folder.ts). */
 const SCAN_FOLDER = /^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}Z)(?:-([0-9]{1,6}))?$/;
 
-/** The newest scan folder of the site `origin` under `root`, leaving out those in `skip`; undefined when there is none. */
-export function latestScanFolder(
-  root: string,
-  origin: string,
-  skip: ReadonlySet<string> = new Set(),
-): string | undefined {
-  const site = join(root, originKey(origin));
+/** The newest scan folder in the site folder `site`, leaving out those in `skip`; undefined when there is none. */
+function latestScanIn(site: string, skip: ReadonlySet<string> = new Set()): string | undefined {
   let names: string[];
   try {
     names = readdirSync(site);
@@ -139,24 +136,96 @@ export function latestScanFolder(
 }
 
 /**
+ * The newest scan folder of the site `origin` under `root`, leaving out those in `skip`; undefined when there is none.
+ * It looks in the site's folder (`originKey`), or in the folder of the old name (`oldOriginKey`) with `old`.
+ */
+export function latestScanFolder(
+  root: string,
+  origin: string,
+  skip: ReadonlySet<string> = new Set(),
+  old = false,
+): string | undefined {
+  return latestScanIn(join(root, old ? oldOriginKey(origin) : originKey(origin)), skip);
+}
+
+/**
+ * Each site folder under `root` that holds at least one scan folder, by name, with its newest scan. A folder of the
+ * old name (scans written before issue #162, a name with no `_`) is listed only when no folder of the new name holds a
+ * scan, so a site scanned before and after that change is still one site.
+ */
+export function sitesIn(root: string): { site: string; latest: string }[] {
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return [];
+  }
+  const sites: { site: string; latest: string }[] = [];
+  for (const name of names.sort()) {
+    const latest = latestScanIn(join(root, name));
+    if (latest !== undefined) sites.push({ site: name, latest });
+  }
+  const current = sites.filter((s) => s.site.includes("_"));
+  return current.length > 0 ? current : sites;
+}
+
+/** How many sites a refusal's hint names before it counts the rest (", and N more"). */
+export const SITES_NAMED = 3;
+
+/**
+ * The latest scan of the only site in the scans folder `root`, for a command given no `<scan>`; a refusal
+ * when it holds no scan, or scans of more than one site, whose hint lists them.
+ */
+export function latestScanOfOnlySite(root: string, command: string): string {
+  const sites = sitesIn(root);
+  const [only] = sites;
+  if (only === undefined) {
+    throw new Refusal(
+      `there is no scan in the scans folder for ${command} to read: ${shown(root)}`,
+      `scan first: a11y-genie scan <url>. A scan written under --out is read by giving its folder: a11y-genie ${command} <scan>`,
+    );
+  }
+  if (sites.length > 1) {
+    const named = sites.slice(0, SITES_NAMED).map((s) => shown(s.site));
+    const more = sites.length - named.length;
+    throw new Refusal(
+      `the scans folder holds scans of ${sites.length} sites, so ${command} cannot tell which one to read.`,
+      `give the scan folder to read, such as a11y-genie ${command} "${shown(only.latest)}". ` +
+        `The sites: ${named.join(", ")}${more > 0 ? `, and ${more} more` : ""}.`,
+    );
+  }
+  return only.latest;
+}
+
+/**
  * Plain `scan`'s previous scan of the site: its record, or why it cannot be read, or undefined when there is none.
- * A `narrate` run is skipped: it has no axe-core results, so it is not a scan to compare with.
+ * A `narrate` run is skipped: it has no axe-core results, so it is not a scan to compare with. So is a scan whose
+ * own `target.origin` is another origin's.
+ *
+ * The site's folder is read first. When it holds no scan, the folder of the old name is read (scans written before
+ * issue #162): that name was shared by `http` and `https`, so a scan in it is used only when its own
+ * `target.origin` is this origin, and one that cannot be read is passed over, since it cannot say whose it is.
  */
 export function previousScan(
   root: string,
   origin: string,
 ): { record: ScanRecord } | { reason: string } | undefined {
-  let skip = new Set<string>();
-  for (;;) {
-    const folder = latestScanFolder(root, origin, skip);
-    if (folder === undefined) return undefined;
-    try {
-      const record = readScanFile(folder, "the last scan");
-      if (record.command !== "narrate") return { record };
+  for (const old of [false, true]) {
+    let skip = new Set<string>();
+    for (;;) {
+      const folder = latestScanFolder(root, origin, skip, old);
+      if (folder === undefined) break;
       skip = new Set([...skip, folder]);
-    } catch (error) {
-      if (error instanceof Refusal) return { reason: "it cannot be read as a scan.json of this version" };
-      throw error;
+      let record: ScanRecord;
+      try {
+        record = readScanFile(folder, "the last scan");
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        if (old) continue;
+        return { reason: "it cannot be read as a scan.json of this version" };
+      }
+      if (record.command !== "narrate" && record.target.origin === origin) return { record };
     }
   }
+  return undefined;
 }

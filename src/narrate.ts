@@ -1,7 +1,7 @@
 /**
- * Narrated workflows (spec 6.6): drive a flow of steps by the keyboard, and after each step write down what a
+ * Narrated workflows (docs/ARCHITECTURE.md, *Narration*): drive a flow of steps by the keyboard, and after each step write down what a
  * screen reader would say, from the browser's accessibility tree (src/a11y-tree.ts). The transcript is text
- * (`narration/<flow>.txt`); speaking it is a later milestone (D4).
+ * (`narration/<flow>.txt`); speaking it aloud is not built yet.
  *
  * After each step the focused element is read: its role, name and states, and `spoken`, the line with the name
  * first. After a press of Enter or Space, or a click, the step also reports what the press produced, in the
@@ -135,7 +135,7 @@ function lastKeyOf(key: string): string {
 
 const ACTION_KEYS: ReadonlySet<string> = new Set(["Enter", "NumpadEnter", "Space", " "]);
 
-/** Whether a step is read for what it produced: a press of Enter or Space, or a click (spec 6.6). */
+/** Whether a step is read for what it produced: a press of Enter or Space, or a click. */
 export function producesResult(step: Step): boolean {
   return step.kind === "click" || (step.kind === "press" && ACTION_KEYS.has(lastKeyOf(step.key)));
 }
@@ -158,6 +158,17 @@ const SURVEY = `
     if (role === "status" || role === "alert" || role === "log") return role;
     return el.localName === "output" ? "status" : null;
   };
+  const REGION_ROLES = ["status", "alert", "log", "marquee", "timer"];
+  // A region inside another is read once, as part of the outer one, so it is not surveyed on its own.
+  const insideRegion = (el) => {
+    for (let node = el.parentElement || (el.getRootNode().host ?? null); node; node = node.parentElement || (node.getRootNode().host ?? null)) {
+      const live = node.getAttribute("aria-live");
+      if (live !== null && live !== "off") return true;
+      if (REGION_ROLES.includes(node.getAttribute("role")) && live === null) return true;
+      if (node.localName === "output" && live === null && node.getAttribute("role") === null) return true;
+    }
+    return false;
+  };
   const isDialog = (el) => {
     const role = el.getAttribute("role");
     return (el.localName === "dialog" || role === "dialog" || role === "alertdialog") && shown(el);
@@ -176,7 +187,7 @@ const SURVEY = `
     const dialogs = new Set();
     for (const el of all) {
       const role = liveRole(el);
-      if (role !== null && shown(el)) live.set(el, { text: textOf(el), role });
+      if (role !== null && shown(el) && !insideRegion(el)) live.set(el, { text: textOf(el), role });
       if (isDialog(el)) dialogs.add(el);
     }
     return { live, dialogs };
@@ -360,6 +371,15 @@ export async function narrateSteps(
   let tree = await TreeReader.open(page);
   let observer = await PressObserver.open(page);
   let here = withoutFragment(page.url());
+  // A new document at the same address (a reload, a form that posts back to itself) is a new page too: the readers
+  // hold the old document's world. Counted by the main frame's DOMContentLoaded, which a jump within the page does
+  // not fire.
+  let loads = 0;
+  const onLoad = () => {
+    loads += 1;
+  };
+  page.on("domcontentloaded", onLoad);
+  let loadsSeen = loads;
   let previous: FocusedAccessible | null;
   try {
     previous = await tree.read();
@@ -382,17 +402,30 @@ export async function narrateSteps(
 
       // A step that went to another page: its readers belong to the old one, so open them again.
       const there = withoutFragment(page.url());
-      const moved = there !== here;
-      if (moved) {
+      let moved = there !== here || loads !== loadsSeen;
+      const reopen = async () => {
         await tree.close();
         await observer.close();
         tree = await TreeReader.open(page);
         observer = await PressObserver.open(page);
-        here = there;
+        here = withoutFragment(page.url());
+        loadsSeen = loads;
         previous = null;
-      }
+      };
+      if (moved) await reopen();
 
-      const focus = await tree.read();
+      // A new document that committed after the check above leaves the readers on a world that is gone: that is a
+      // new page as well, read again from scratch, once.
+      let focus: FocusedAccessible | null;
+      try {
+        focus = await tree.read();
+      } catch (error) {
+        if (moved || !/Cannot find context|context was destroyed|Execution context/i.test(String(error)))
+          throw error;
+        moved = true;
+        await reopen();
+        focus = await tree.read();
+      }
       const produced: Produced[] = [];
       if (acts) {
         if (moved) {
@@ -442,6 +475,7 @@ export async function narrateSteps(
     }
     return undefined;
   } finally {
+    page.off("domcontentloaded", onLoad);
     await tree.close();
     await observer.close();
   }
@@ -529,7 +563,7 @@ function producedLine(entry: Produced): string {
 }
 
 /**
- * The transcript, in the spec's format: a heading line, then one line a step with its number, the step and what
+ * The transcript, in the format docs/ARCHITECTURE.md, *Narration*, describes: a heading line, then one line a step with its number, the step and what
  * a screen reader would say, and under a step with no name a line that says so. A press that produced nothing
  * reads "(nothing is said)"; one that produced several lines continues them under the first.
  *

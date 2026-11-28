@@ -3,7 +3,7 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { scanPage } from "./axe.js";
 import { FocusGuard } from "./focus-guard.js";
 import { actionSteps, applyMedia, runSteps, SETTLE_MS, StepFailure } from "./drive.js";
-import type { BrowserChannel } from "./browser.js";
+import { engineBrowserName, type BrowserChannel } from "./browser.js";
 import { withChosenBrowser, type BrowserChoiceDeps } from "./browser-choice.js";
 import {
   armContext,
@@ -42,6 +42,22 @@ export const TEST_NAVIGATION_TIMEOUT_ENV = "A11Y_GENIE_TEST_NAV_TIMEOUT_MS";
 function navigationTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const value = Number(env[TEST_NAVIGATION_TIMEOUT_ENV]);
   return Number.isInteger(value) && value > 0 ? value : NAVIGATION_TIMEOUT_MS;
+}
+
+/**
+ * How long to wait for a page's answer, and the limit to name when none comes. The wait is the navigation
+ * timeout or the time left on the page's deadline, whichever is shorter. The limit named is the one that bound:
+ * the navigation timeout when it is the shorter, else the page time limit the person set (`--timeout`). Never
+ * the milliseconds left over, which a moment's passing since the deadline was set makes 2999 for a limit of 3000.
+ */
+export function answerWait(
+  navigationMs: number,
+  leftMs: number,
+  pageMs: number,
+): { timeoutMs: number; limitMs: number } {
+  return navigationMs <= leftMs
+    ? { timeoutMs: navigationMs, limitMs: navigationMs }
+    : { timeoutMs: leftMs, limitMs: pageMs };
 }
 
 /**
@@ -139,7 +155,7 @@ export function answeredButNotScanned(
 export interface PageSpec {
   /** The full address. Every page of a run is on the first one's origin. */
   url: string;
-  /** The page's name in finding ids; without it, from the address's path (D6). */
+  /** The page's name in finding ids; without it, from the address's path. */
   key?: string;
   states: State[];
 }
@@ -262,7 +278,7 @@ async function loadPage(
   const failed = (reason: string, redirects = 0): PageLoad => ({ ok: false, reason, redirects });
 
   // Wait for the answer only; the load itself is held to the page time limit below.
-  const timeout = Math.min(navigationTimeoutMs(), left());
+  const { timeoutMs: timeout, limitMs } = answerWait(navigationTimeoutMs(), left(), limits.pageMs);
   let redirects: number;
   try {
     const response = await tab.goto(requested, { timeout, waitUntil: "commit" });
@@ -272,10 +288,10 @@ async function loadPage(
     if (why !== undefined) return failed(why);
     if (!unit.first) {
       // Only the first page of a run must answer; a later one that does not reads *not scanned*.
-      const reason = noAnswerReason(error, timeout);
+      const reason = noAnswerReason(error, limitMs);
       if (reason !== null) return failed(`it did not answer: ${reason}`);
     }
-    throw noAnswerRefusal(error, requested, timeout) ?? error;
+    throw noAnswerRefusal(error, requested, limitMs) ?? error;
   }
 
   try {
@@ -334,7 +350,7 @@ async function loadAndScan(
     if (done === TIMED_OUT) {
       return notScanned(`its steps did not finish within ${seconds} seconds`, redirects);
     }
-    // Let what the steps started settle (spec 5.2): the network quiet, then a short wait.
+    // Let what the steps started settle: the network quiet, then a short wait.
     await tab.waitForLoadState("networkidle", { timeout: Math.min(2_000, left()) }).catch(() => undefined);
     await tab.waitForTimeout(Math.min(SETTLE_MS, left())).catch(() => undefined);
     if (tab.isClosed()) return notScanned("the page closed itself while its steps ran", redirects);
@@ -484,7 +500,7 @@ async function narrateWorkflow(
 }
 
 /**
- * Scans each page in each of its states (spec 5.2): for every state, `default` first, a new browser context
+ * Scans each page in each of its states: for every state, `default` first, a new browser context
  * of a browser with a new, empty profile, guarded by src/context.ts, with a fresh load of the page, so no
  * state leaks into another. The state's media is set, the page loads, its steps run, and axe-core reads it.
  * Returns the record.
@@ -499,6 +515,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanRecord> {
     // `--offline` downloads nothing, whatever `download` says.
     download: options.offline === true ? false : (options.download ?? false),
     noDownloadFlag: options.noDownloadFlag ?? (options.offline === true ? "--offline" : "--no-download"),
+    offline: options.offline === true,
     deps: options.browserDeps,
   };
   return withChosenBrowser(choice, async (browser, used) => {
@@ -578,7 +595,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanRecord> {
     return buildPagesRecord({
       ...(options.narrateOnly === true ? { command: "narrate" as const } : {}),
       tool: packageInfo(),
-      browser: `${used.channel} ${browser.version()}`,
+      browser: `${engineBrowserName(used.channel)} ${browser.version()}`,
       fallback: used.fallback,
       startedAt,
       finishedAt: stamp(),

@@ -352,7 +352,7 @@ footer {
 <p class="meta">90 rules ran on this page: axe-core 0.0.0, its default rule set, and A11y Genie's own checks, in chrome 0.0.0.0.</p>
 </header>
 <nav aria-label="Sections of this report">
-<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
+<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#cards">Cards</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
 </nav>
 <main id="main" tabindex="-1">
 <section aria-labelledby="summary">
@@ -470,6 +470,13 @@ footer {
   Some page content is not contained by landmarks</code></pre>
 </details>
 </section>
+</section>
+<section aria-labelledby="cards">
+<h2 id="cards">Cards</h2>
+<p>One card per finding, worst first. <code>a11y-genie cards</code> writes them into the <code>cards</code> folder beside this report.</p>
+<ol>
+<li>Bug: Document should have one main landmark on no-landmarks.html (<code>cards/axe-landmark-one-main-no-landmarks.html-c880b2e8.md</code>)</li><li>Bug: The page has no landmarks: no banner, navigation, main or contentinfo on no-landmarks.html (<code>cards/genie-no-landmarks-no-landmarks.html-66bda6e2.md</code>)</li><li>Bug: All page content should be contained by landmarks on no-landmarks.html (<code>cards/axe-region-no-landmarks.html-19e45890.md</code>)</li>
+</ol>
 </section>
 <section aria-labelledby="cannot-see">
 <h2 id="cannot-see">What this scan cannot see</h2>

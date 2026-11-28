@@ -1,8 +1,16 @@
 {
   "name": "a11y-genie",
   "version": "0.0.0",
-  "description": "An accessibility scanner for agents and people. It never says a site is accessible.",
+  "description": "An accessibility scanner for agents and people. It gives you a list of suggested improvements for your HTML: automated checks find many problems with HTML, but they are no substitute for a full accessibility audit.",
   "license": "MIT",
+  "homepage": "https://johnfrog76.github.io/a11y-genie/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnfrog76/a11y-genie.git"
+  },
+  "bugs": {
+    "url": "https://github.com/johnfrog76/a11y-genie/issues"
+  },
   "type": "module",
   "bin": {
     "a11y-genie": "dist/cli.js"
@@ -10,6 +18,7 @@
   "files": [
     "agentic/fix-loop.prompt.md",
     "schema",
+    "toolkit/handoff.ps1",
     "dist",
     "THIRD-PARTY-NOTICES.md",
     "LICENSE"
@@ -18,7 +27,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
     "pretest": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -27,7 +36,7 @@
     "site": "node scripts/build-site.ts"
   },
   "dependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "axe-core": "4.14.1",
     "playwright-core": "1.65.1"
   },
@@ -38,7 +47,7 @@
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.73.0",
+    "typescript-eslint": "8.74.0",
     "vitest": "5.1.1"
   }
 }

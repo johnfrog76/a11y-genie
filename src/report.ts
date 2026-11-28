@@ -1,16 +1,18 @@
 /**
  * `report.md`: the Markdown report, made from a scan record and nothing else. It never says a site is
- * accessible, compliant or conformant, or that it passes WCAG (spec 2.1); a scan with no findings says how
+ * accessible, compliant or conformant, or that it passes WCAG (AGENTS.md, rule 1); a scan with no findings says how
  * much it checked. Each finding's words, and each WCAG criterion's, come from src/plain.ts. Text from the page is quoted in a fence, cut at 160 characters, and labelled as quoted,
  * and every piece of text in it, the page's and axe-core's, has its terminal escapes and control characters
  * stripped first (src/printable.ts).
  */
 
+import { CARDS_DIR, cardsOf } from "./cards.js";
 import { neverScannedLine, unverifiedOf } from "./compare.js";
 import { LIMITS, type Stopped } from "./context.js";
 import type { ColorPair, Impact } from "./finding.js";
 import { renderTranscript } from "./narrate.js";
 import { criterionInWords, wordingOf } from "./plain.js";
+import { cut, fenced, indent, inlineCode, plainText, plural } from "./markdown.js";
 import { printable, printableLine } from "./printable.js";
 import {
   failureOnOneLine,
@@ -24,39 +26,6 @@ import {
 /** The longest a quoted piece of the page's HTML may be in a report (src/context.ts). */
 export const HTML_LIMIT = LIMITS.excerptChars;
 
-function cut(text: string, limit: number): string {
-  const chars = [...text];
-  return chars.length <= limit ? text : `${chars.slice(0, limit).join("")}…`;
-}
-
-function longestBacktickRun(text: string): number {
-  return Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
-}
-
-/** A fenced block whose fence is longer than any run of backticks inside it. */
-function fenced(text: string): string {
-  const clean = printable(text);
-  const fence = "`".repeat(Math.max(3, longestBacktickRun(clean) + 1));
-  return `${fence}text\n${clean}\n${fence}`;
-}
-
-/** Inline code that survives backticks inside it. */
-function inlineCode(text: string): string {
-  const clean = printableLine(text);
-  const tick = "`".repeat(longestBacktickRun(clean) + 1);
-  const pad = clean.startsWith("`") || clean.endsWith("`") ? " " : "";
-  return `${tick}${pad}${clean}${pad}${tick}`;
-}
-
-/** Text from axe-core or this tool, on one line, without Markdown's own marks. */
-function plainText(text: string): string {
-  return printableLine(text).replace(/([\\`*_[\]<>|])/g, "\\$1");
-}
-
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /** The sentence a scan with no findings reads, with both counts taken from the record. */
 export function emptyScanSentence(record: ScanRecord): string {
   const pages = record.pages.length;
@@ -65,6 +34,16 @@ export function emptyScanSentence(record: ScanRecord): string {
   return (
     `No problems found by these ${record.engine.rulesRun} rules on ${where}. ` +
     "Automated rules find only some problems; the checklist covers what they cannot see."
+  );
+}
+
+/** The sentence a scan with advice and no violations reads: it found no violations, and says what it did find. */
+export function adviceOnlySentence(record: ScanRecord): string {
+  const pages = record.pages.length;
+  const where = pages === 1 ? "this page" : `these ${pages} pages`;
+  return (
+    `No violations found by these ${record.engine.rulesRun} rules on ${where}, only ${plural(record.summary.advice, "advice finding", "advice findings")}. ` +
+    "Advice never changes the exit. Automated rules find only some problems; the checklist covers what they cannot see."
   );
 }
 
@@ -81,10 +60,6 @@ export function emptyNarrationSentence(record: ScanRecord): string {
 export function elementCount(listed: number, cut: number | undefined, limit: number): string {
   if (cut === undefined || cut === 0) return `${listed}`;
   return `${listed} listed, and ${cut} more not listed (at most ${limit} are kept per finding, and scan.json is held to its size limit)`;
-}
-
-function indent(block: string): string[] {
-  return block.split("\n").map((line) => `  ${line}`);
 }
 
 /** "`#9a9a9a on #ffffff, 2.81, needs 4.5` (font 12.0pt (16px), normal)": axe-core's own measured numbers. */
@@ -207,7 +182,7 @@ function ruleLine(rule: RecordFinding["rule"]): string {
 
 /**
  * The WCAG criteria a rule bears on, each named in plain words (src/plain.ts); none for a best-practice rule.
- * Advice is never a WCAG failure (spec 6.4), so its criteria are given as context and said to be so.
+ * Advice is never a WCAG failure (docs/CHECKS.md, *Findings, advice and needs review*), so its criteria are given as context and said to be so.
  */
 export function wcagLines(rule: RecordFinding["rule"], kind?: RecordFinding["kind"]): string[] {
   if (rule.wcag.length === 0) return [];
@@ -313,6 +288,26 @@ function fixedLines(record: ScanRecord): string[] {
   return out;
 }
 
+/**
+ * The cards of the scan as a list, worst first, each with its type, title and file. The cards are a
+ * pure function of the record, so the list is the same before and after `a11y-genie cards` writes them.
+ */
+function cardLines(record: ScanRecord): string[] {
+  const cards = cardsOf(record);
+  if (cards.length === 0) return [];
+  return [
+    "## Cards",
+    "",
+    `One card per finding, worst first. \`a11y-genie cards\` writes them into the \`${CARDS_DIR}\` folder beside this report.`,
+    "",
+    ...cards.map(
+      (card, index) =>
+        `${index + 1}. ${card.type}: ${plainText(cut(card.title, 200))} (${inlineCode(`${CARDS_DIR}/${card.file}`)})`,
+    ),
+    "",
+  ];
+}
+
 export function renderReport(record: ScanRecord): string {
   const out: string[] = [];
   const { summary, engine } = record;
@@ -339,7 +334,7 @@ export function renderReport(record: ScanRecord): string {
 
   out.push("## Summary", "");
   const found = summary.critical + summary.serious + summary.moderate + summary.minor;
-  if (found === 0 && summary.notScanned === 0) {
+  if (found === 0 && summary.notScanned === 0 && (summary.advice === 0 || record.command === "narrate")) {
     out.push(record.command === "narrate" ? emptyNarrationSentence(record) : emptyScanSentence(record), "");
   } else {
     out.push("| Impact | Findings |", "| --- | ---: |");
@@ -347,6 +342,7 @@ export function renderReport(record: ScanRecord): string {
       out.push(`| ${IMPACT_LABEL[impact]} | ${summary[impact]} |`);
     }
     out.push("");
+    if (found === 0 && summary.advice > 0) out.push(adviceOnlySentence(record), "");
     if (summary.notScanned > 0) {
       const flows = record.workflows.some((flow) => flow.notScanned !== undefined);
       out.push(
@@ -407,6 +403,7 @@ export function renderReport(record: ScanRecord): string {
     });
   }
   out.push(...fixedLines(record));
+  out.push(...cardLines(record));
 
   if (record.needsReview.length > 0) {
     out.push(

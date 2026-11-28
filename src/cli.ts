@@ -1,19 +1,22 @@
 #!/usr/bin/env node
+import { shouldShowBanner, withBanner } from "./banner.js";
+import { cardsCommand } from "./cards-command.js";
 import { checkCommand } from "./check-command.js";
 import { packageInfo } from "./package-info.js";
-import { EXIT } from "./exit-codes.js";
 import { installInterruptHandler } from "./interrupt.js";
-import { printable } from "./printable.js";
+import { printableLine } from "./printable.js";
 import { usePrivateTemp } from "./private-temp.js";
 import { narrateCommand } from "./narrate-command.js";
 import { promptCommand } from "./prompt-command.js";
-import { Refusal } from "./refusal.js";
+import { Refusal, reportFailure } from "./refusal.js";
 import { rulesCommand } from "./rules-command.js";
 import { scanCommand } from "./scan-command.js";
 
 const HELP = `A11y Genie: an accessibility scanner for agents and people.
 
-It never says a site is "accessible" or "compliant". Automated checks find some problems, not all of them.
+It gives you a list of suggested improvements for your HTML:
+automated checks find many problems with HTML,
+but they are no substitute for a full accessibility audit.
 
 Usage:
   a11y-genie --version
@@ -30,6 +33,7 @@ Usage:
                   [--fail-on <impact>] [--same-origin] [--offline] [--timeout <seconds>]
                   [--max-tabs <n>] [--storage-state <file>] [--commit <sha>]
   a11y-genie check --baseline <scan> [<url>] [scan's flags]
+  a11y-genie cards [<scan>] [--offline]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -66,7 +70,8 @@ Flags:
   --same-origin      abort every request to an origin other than the page's own, and say so in the report
                      (some of the page's content may then be missing)
   --offline          only a page on this machine (127.0.0.1, ::1, localhost) can be scanned; every request
-                     off this machine is aborted and noted; no browser is downloaded
+                     off this machine is aborted and noted; no browser is downloaded. For cards: do not
+                     look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
 
@@ -74,10 +79,10 @@ With no Chrome, and no --browser-channel, A11y Genie says so and downloads Playw
 
 Commands:
   scan       load each page, in each state, in a browser with a new, empty profile, run axe-core on
-             it, and write scan.json, report.md and report.html. Exit 0: no findings. Exit 1:
-             findings, or a page or state could not be scanned (the scan says why). When the site
-             was scanned before, the first line says what is new and what is fixed since then, or why
-             the two cannot be compared; the exit reads only this scan.
+             it, and write scan.json, report.md and report.html. Exit 0: no finding at or above
+             --fail-on. Exit 1: a finding at or above it, or a page or state could not be scanned (the scan
+             says why). When the site was scanned before, the first line says what is new and what is fixed
+             since then, or why the two cannot be compared; the exit reads only this scan.
 
   check      scan as scan does, with the same flags, and compare with --baseline by finding id and
              element: each finding is new, still open or fixed, and the first line counts them:
@@ -96,6 +101,15 @@ Commands:
              focus on a control with no name is genie/unnamed-step (serious, WCAG 4.1.2). Exit 0: none.
              Exit 1: one, or a flow that stopped early (the transcript says why). Exit 2: a refusal.
 
+  cards      write one card per finding into the scan folder, worst first, as cards/<name>.md, a name
+             made from the finding's id. A finding is one rule on one page, with every element it hit. Each
+             card has a title, a type (Bug for a violation, Task for advice), the rule, the fix and the
+             elements, quoted from the page, in a body of at most 3,500 characters that ends with the line
+             a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it, the latest scan
+             of the only site in the scans folder. Then it looks for ToolKit, by asking PowerShell, and its
+             last line says what it found. It needs no browser and no network. Exit 0. Exit 2: a refusal,
+             and nothing is written.
+
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;
              --json prints them as one JSON document (docs/JSON.md). It needs no browser and no network.
@@ -104,11 +118,11 @@ Commands:
   prompt     print the prompt file for a coding agent: how to run scan, fix, rescan on a project it can
              edit, and when to stop. It needs no browser and no network. Exit 0.
 
-Exit codes: 0 no findings (for check, no new ones), 1 findings (for check, new ones) or not scanned,
-2 a refusal (one Error: line and one Hint: line, nothing written), 3 something unexpected, 130 Ctrl-C.
+Exit codes: 0 no finding at or above --fail-on (for check, no new one), 1 one at or above it (for check,
+a new one) or a page or state not scanned, 2 a refusal (one Error: line and one Hint: line, nothing
+written), 3 something unexpected, 129 terminal closed, 130 Ctrl-C, 143 kill. Advice never changes the exit.
 
 Commands (coming, none works yet):
-  cards      turn findings into cards
   checklist  the questions a scan cannot answer
   ignore     set a finding aside, with a reason and a date
   report     write a report again from a stored scan
@@ -122,33 +136,32 @@ async function main(args: string[]): Promise<void> {
     console.log(packageInfo().version);
     return;
   }
+  // `--help` anywhere on the line prints the same help as `a11y-genie --help`, before any command reads its arguments.
+  if (args.length === 0 || args.includes("--help")) {
+    const show = shouldShowBanner({
+      isTTY: process.stdout.isTTY,
+      columns: process.stdout.columns,
+      env: process.env,
+      json: false,
+    });
+    process.stdout.write(withBanner(HELP, show));
+    return;
+  }
+  // Only the commands that launch a browser need a temp folder of their own; it is made before they read anything.
+  if (["scan", "check", "narrate"].includes(args[0] ?? "")) usePrivateTemp();
   if (args[0] === "scan") return scanCommand(args.slice(1), HELP_HINT);
   if (args[0] === "check") return checkCommand(args.slice(1), HELP_HINT);
   if (args[0] === "narrate") return narrateCommand(args.slice(1), HELP_HINT);
+  if (args[0] === "cards") return cardsCommand(args.slice(1), HELP_HINT);
   if (args[0] === "rules") return rulesCommand(args.slice(1), HELP_HINT);
   if (args[0] === "prompt") return promptCommand(args.slice(1), HELP_HINT);
-  if (args.length === 0 || args.includes("--help")) {
-    process.stdout.write(HELP);
-  } else {
-    throw new Refusal(`unknown command or flag: ${args[0]}`, HELP_HINT);
-  }
+  throw new Refusal(`unknown command or flag: ${printableLine(args[0] ?? "").slice(0, 80)}`, HELP_HINT);
 }
 
-usePrivateTemp();
-installInterruptHandler();
 try {
+  // Inside the try, so that whatever they throw is one Error: line and one Hint: line, as every failure is.
+  installInterruptHandler();
   await main(process.argv.slice(2));
 } catch (error) {
-  // A refusal or an error can quote what it was given or what the browser said: print it stripped too.
-  if (error instanceof Refusal) {
-    console.error(printable(`Error: ${error.message}`));
-    console.error(printable(`Hint: ${error.hint}`));
-    process.exitCode = EXIT.refusal;
-  } else {
-    const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    console.error(printable(`Error: something unexpected went wrong: ${message}`));
-    console.error("Hint: please report it at https://github.com/johnfrog76/a11y-genie/issues.");
-    if (process.env.A11Y_GENIE_DEBUG) console.error(error);
-    process.exitCode = EXIT.unexpected;
-  }
+  reportFailure(error);
 }

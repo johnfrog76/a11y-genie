@@ -9,7 +9,7 @@ import { testBrowserIsInstalled, guardContext } from "../helpers/browser-guard.j
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
 import { neverClaimViolations } from "../helpers/never-claim.js";
 
-// Scan, fix, rescan (spec 4.6), in the machine's real Chrome, over one page served in three versions:
+// Scan, fix, rescan (docs/ARCHITECTURE.md, *Scan, fix, rescan*), in the machine's real Chrome, over one page served in three versions:
 // check/v1 has three bugs, check/v2 fixes two of them, check/v3 is v2 with a new one. Each is scanned as the
 // page "page", so its findings keep their ids, as they would on a dev server whose page was edited. Skipped,
 // and says so, where Chrome is not installed.
@@ -114,6 +114,12 @@ describe.skipIf(!hasBrowser)("check --baseline (skipped where the test browser i
     });
     expect(checkLine(record)).toBe("1 fixed, 1 new, 1 still open (worst: critical, button-name on page)");
     expect(record.exit).toBe(1);
+    // The unlabelled field reads in the wording table's words, not axe-core's own help and summary.
+    const report = renderReport(record);
+    expect(report).toContain("Form field with no label");
+    expect(report).toContain(
+      "- Fix: Add a visible label tied to the field: a label element with a for attribute",
+    );
   });
 
   it("never reads a page that was not scanned as fixed: its findings are still open, unverified, and it exits 1", async () => {

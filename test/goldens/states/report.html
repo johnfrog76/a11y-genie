@@ -352,7 +352,7 @@ footer {
 <p class="meta">90 rules ran on this page: axe-core 0.0.0, its default rule set, and A11y Genie's own checks, in chrome 0.0.0.0.</p>
 </header>
 <nav aria-label="Sections of this report">
-<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
+<ul><li><a href="#summary">Summary</a></li><li><a href="#findings">Findings, worst first</a></li><li><a href="#cards">Cards</a></li><li><a href="#cannot-see">What this scan cannot see</a></li></ul>
 </nav>
 <main id="main" tabindex="-1">
 <section aria-labelledby="summary">
@@ -447,6 +447,13 @@ footer {
   Element has insufficient color contrast of 1.53 (foreground color: #3a3a3a, background color: #1a1a1a, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1</code></pre>
 </details>
 </section>
+</section>
+<section aria-labelledby="cards">
+<h2 id="cards">Cards</h2>
+<p>One card per finding, worst first. <code>a11y-genie cards</code> writes them into the <code>cards</code> folder beside this report.</p>
+<ol>
+<li>Bug: Buttons must have discernible text on states.html (<code>cards/axe-button-name-states.html-4d2329f0.md</code>)</li><li>Bug: Elements must meet minimum color contrast ratio thresholds on states.html (<code>cards/axe-color-contrast-states.html-b0fef9dc.md</code>)</li>
+</ol>
 </section>
 <section aria-labelledby="cannot-see">
 <h2 id="cannot-see">What this scan cannot see</h2>

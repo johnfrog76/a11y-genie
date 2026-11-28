@@ -1,7 +1,7 @@
 /**
- * The finding: one rule on one page, with every element it hit (D6), and the *needs review* item, its
+ * The finding: one rule on one page, with every element it hit, and the *needs review* item, its
  * twin for what a check could not decide. These are the types `scan.json` is built from; the field names
- * are the spec's (4.5). docs/JSON.md documents them.
+ * are documented in docs/JSON.md.
  */
 
 import type { Walk } from "./walk.js";
@@ -23,7 +23,10 @@ export interface Rule {
   id: string;
   /** axe-core's one-line `help`. */
   help: string;
-  /** axe-core's `helpUrl`, or an empty string when it gave none. */
+  /**
+   * The address of Deque's page about an axe-core rule, built from its id (`axeHelpUrl` in src/map-axe.ts), never
+   * the one in axe-core's result; empty for a rule the installed axe-core does not have, and for a `genie` rule.
+   */
   helpUrl: string;
   /** WCAG success criteria from the rule's tags, such as `1.4.3`. Empty for a best-practice rule. */
   wcag: string[];
@@ -38,7 +41,7 @@ export type AxeTarget = (string | string[])[];
 
 /**
  * The colours axe-core measured for a contrast failure, copied from its `color-contrast` check data
- * (spec 6.1.2). Only on a violation: where axe-core could not measure, there is no pair and the element
+ * (docs/CHECKS.md, *axe-core's rules*). Only on a violation: where axe-core could not measure, there is no pair and the element
  * reads *needs review* with axe-core's reason. `required` is the number read out of axe-core's
  * `"4.5:1"` string.
  */
@@ -77,7 +80,7 @@ export interface Finding {
   rule: Rule;
   kind: FindingKind;
   impact: Impact;
-  /** The page's key (D6: a page is a URL). */
+  /** The page's key (a page is a URL). */
   page: string;
   elements: FindingElement[];
 }

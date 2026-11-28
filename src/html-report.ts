@@ -33,10 +33,11 @@ import {
   emptyScanSentence,
   HTML_LIMIT,
   IMPACT_LABEL,
-  plural,
   sameOrigin,
   STOPPED_LABEL,
 } from "./report.js";
+import { plural } from "./markdown.js";
+import { cardsOf, CARDS_DIR } from "./cards.js";
 import {
   cutText,
   failureOnOneLine,
@@ -524,6 +525,22 @@ ${record.cannotSee.map((line) => markup`<li>${line}</li>`)}
 </section>`;
 }
 
+/**
+ * The cards of the scan, as report.md lists them: worst first, each with its type, title and file. The cards are a
+ * pure function of the record, so the list is the same before and after `a11y-genie cards` writes them.
+ */
+function cardsSection(record: ScanRecord): Html {
+  const cards = cardsOf(record);
+  if (cards.length === 0) return NOTHING;
+  return markup`<section aria-labelledby="cards">
+<h2 id="cards">Cards</h2>
+<p>One card per finding, worst first. ${code("a11y-genie cards")} writes them into the ${code(CARDS_DIR)} folder beside this report.</p>
+<ol>
+${cards.map((card) => markup`<li>${card.type}: ${cutText(card.title, 200)} (${code(`${CARDS_DIR}/${card.file}`)})</li>`)}
+</ol>
+</section>`;
+}
+
 /** The sections the report has, in order, for its table of contents. */
 function contents(record: ScanRecord, open: number): Html {
   const links: [string, string][] = [["summary", "Summary"]];
@@ -531,6 +548,7 @@ function contents(record: ScanRecord, open: number): Html {
   if (record.command === "check" && record.findings.some((finding) => finding.status === "fixed")) {
     links.push(["fixed", "Fixed since the earlier scan"]);
   }
+  if (cardsOf(record).length > 0) links.push(["cards", "Cards"]);
   if (record.needsReview.length > 0) links.push(["needs-review", "Needs review"]);
   if (record.workflows.length > 0) links.push(["flows", "Narrated flows"]);
   if (record.pages.some((page) => (page.stopped ?? []).length > 0)) {
@@ -590,6 +608,7 @@ ${summarySection(record)}
 ${quotes(record) ? markup`<p class="note">${QUOTE_NOTE}</p>` : NOTHING}
 ${findings}
 ${fixedSection(record)}
+${cardsSection(record)}
 ${needsReviewSection(record)}
 ${flowsSection(record)}
 ${stoppedSection(record.pages)}

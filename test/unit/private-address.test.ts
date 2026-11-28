@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addressKind, addressKindOfUrl, isPrivateHost } from "../../src/private-address.js";
 
-// The address classifier behind the private-network rule (spec 8A.1), over each range it names and the
+// The address classifier behind the private-network rule (docs/ARCHITECTURE.md, *Hostile pages*), over each range it names and the
 // edges of each, with no browser and no lookup: it judges the host as written.
 
 describe("the address classifier", () => {
@@ -49,6 +49,45 @@ describe("the address classifier", () => {
     ["::ffff:169.254.169.254", "link-local"],
     ["::ffff:0.0.0.0", "unspecified"],
     ["::ffff:8.8.8.8", "public"],
+    // 64:ff9b::/96 (RFC 6052), judged by the IPv4 address in its last 32 bits
+    ["64:ff9b::7f00:1", "loopback"],
+    ["64:ff9b::a00:1", "private"],
+    ["64:ff9b::808:808", "public"],
+    ["64:ff9b::10.0.0.1", "private"],
+    ["[64:ff9b::10.0.0.1]", "private"],
+    ["64:FF9B::A00:1", "private"],
+    ["64:ff9b:0:0:0:0:a00:1", "private"],
+    ["0064:ff9b:0000:0000:0000:0000:0a00:0001", "private"],
+    ["64:ff9b::169.254.169.254", "link-local"],
+    ["64:ff9b::0.0.0.0", "unspecified"],
+    // ::ffff:0:0:0/96 (RFC 2765, IPv4-translated), judged by the IPv4 address inside
+    ["::ffff:0:7f00:1", "loopback"],
+    ["[::ffff:0:a00:1]", "private"],
+    ["::ffff:0:10.0.0.1", "private"],
+    ["::ffff:0:a9fe:a9fe", "link-local"],
+    ["::ffff:0:808:808", "public"],
+    ["::1:ffff:0:a00:1", "public"],
+    // ::/96, the deprecated IPv4-compatible form (RFC 4291 2.5.5.1), beyond :: and ::1
+    ["::7f00:1", "loopback"],
+    ["::127.0.0.1", "loopback"],
+    ["[::a00:1]", "private"],
+    ["::192.168.1.1", "private"],
+    ["::169.254.169.254", "link-local"],
+    ["::2", "unspecified"],
+    ["::808:808", "public"],
+    ["::1:0:a00:1", "public"],
+    // 6to4 (2002::/16) and Teredo (2001::/32) reach their address through relays, so they stay public
+    ["2002:a00:1::1", "public"],
+    ["2001:0:a00:1::1", "public"],
+    // 64:ff9b:1::/48 (RFC 8215) cannot be judged, so it is blocked
+    ["64:ff9b:1::a00:1", "private"],
+    ["64:ff9b:1::808:808", "private"],
+    ["64:ff9b:1:ffff::1", "private"],
+    ["64:FF9B:1::A00:1", "private"],
+    // outside both prefixes: ordinary IPv6
+    ["64:ff9c::a00:1", "public"],
+    ["64:ff9b:2::a00:1", "public"],
+    ["64:ff9b::1:a00:1", "public"],
   ])("%s is %s", (host, kind) => {
     expect(addressKind(host)).toBe(kind);
   });
@@ -69,12 +108,9 @@ describe("the address classifier", () => {
     "fbff::1",
     "fe00::1",
     "fec0::1",
-    // Not in the spec's list, so public
+    // Not in the list of private ranges, so public
     "100.64.0.1",
     "100.127.255.255",
-    "::2",
-    // IPv4-compatible (::/96, deprecated) is not IPv4-mapped
-    "::7f00:1",
     "2001:db8::1",
     "8.8.8.8",
     // Names are judged as written: no lookup (gap G7)
@@ -96,6 +132,7 @@ describe("the address classifier", () => {
     expect(addressKindOfUrl("ws://[::1]:9000/socket")).toBe("loopback");
     expect(addressKindOfUrl("https://user:pass@192.168.1.1/admin")).toBe("private");
     expect(addressKindOfUrl("http://[::ffff:a9fe:a9fe]/latest/meta-data")).toBe("link-local");
+    expect(addressKindOfUrl("http://[64:ff9b::a00:1]/admin")).toBe("private");
     expect(addressKindOfUrl("https://example.com/")).toBe("public");
     expect(addressKindOfUrl("data:text/plain,hello")).toBeUndefined();
     expect(addressKindOfUrl("not a url")).toBeUndefined();

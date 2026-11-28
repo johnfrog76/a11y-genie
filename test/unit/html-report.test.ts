@@ -268,6 +268,7 @@ describe("what report.html says", () => {
       "Summary",
       "Findings, worst first",
       "Fixed since the earlier scan",
+      "Cards",
       "What this scan cannot see",
     ]);
     expect(page).toContain("<dt>Status</dt>\n<dd>new</dd>");

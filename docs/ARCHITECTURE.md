@@ -18,7 +18,7 @@ the person's own browser profile, with its cookies, extensions and sign-ins, is 
 each process a temp folder of its own, below:
 
 - playwright-core makes a new folder in the temp folder for each launch
-  (`playwright_chromiumdev_profile-` and a random suffix), and passes it to the browser as `--user-data-dir`;
+  (`playwright_chromiumdev_profile-` and a random suffix), and hands it to the browser as `--user-data-dir`;
 - it deletes that folder when the browser closes;
 - `withBrowser()` closes the browser in a `finally`, so the folder goes whether the run returns or throws.
 
@@ -28,28 +28,81 @@ The first thing `src/cli.ts` does is make a folder under the system temp folder 
 suffix) and set `TMPDIR` to it in `process.env`, and `TEMP` and `TMP` too on Windows. playwright-core reads the
 temp folder each time it launches, not once at import, so its profile and artifacts folders, and everything the
 browser and the browser installer (a child process) make, land in it. The folder is removed when the process
-exits, however it exits: a normal end, a refusal (exit 2), an unexpected error (exit 3), and Ctrl-C (130, through
-`process.exit()` in `src/interrupt.ts`), all of which run the `exit` handler.
+exits, however it exits: a normal end, a refusal (exit 2), an unexpected error (exit 3), and Ctrl-C, a plain kill and a closed terminal (130, 143 and 129,
+through `process.exit()` in `src/interrupt.ts`), all of which run the `exit` handler. The handler removes the folder and
+looks again until it is gone (`removeUntilGone`, about a second at most), because one `rmSync` is not enough: after
+Ctrl-C, Playwright may still be removing the browser's profile inside the folder, and on Linux `rmSync` then returns
+with no error and the folder still there (libstdc++'s `std::filesystem::remove_all`, which Node uses, stops at the
+first entry already gone, and Node takes that as done). CI's Linux left the folder so after Ctrl-C (issue 223);
+`test/unit/private-temp-remove.test.ts` races the removal against a worker thread removing a profile inside it.
 
 Why: the system temp folder is shared by every process on the machine. Cleaning up after a failed launch there,
 as this code once did, can remove another run's brand-new, still-empty profile folder, and that browser then
 fails to start (*Failed to create a ProcessSingleton*). In the private folder nothing else is running, so the
 failed-launch cleanup in `withBrowser()` reads only that folder, and the shared one is never read for it.
 
-Not covered: `SIGKILL`. Nothing runs, so the folder stays, one folder named `a11y-genie-*` (the browser and its
+Not covered: only `SIGKILL`. Nothing runs, so the folder stays, one folder named `a11y-genie-*` (the browser and its
 profile are inside it), until the system clears the temp folder.
 
 **Tests** get the same isolation: `test/setup/private-temp.ts` (a vitest setup file) gives each test file its own
 temp folder and removes it after the file, so test files that launch browsers side by side, or one that tests a
 missing browser, never share one. The shared one is in `A11Y_GENIE_TEST_SHARED_TMP`.
-**Which browser the tests launch.** Playwright's own Chromium, headless, never the Google Chrome app: the browser
-tests take their channel from `test/helpers/test-browser.ts` (`A11Y_GENIE_TEST_CHANNEL`, `chromium` by default), and
-the commands they spawn get `--browser-channel` from it. The product is unchanged: a person still gets their
-installed Chrome by default. Chromium is installed once per machine with
-`npx playwright-core@1.65.1 install --no-shell chromium` (about 200 MB); `test/setup/global-chromium.ts` stops the
-run once, with that command, if it is missing, and never falls back to Chrome. The tests about the Chrome channel
-itself (`test/browser/launch.test.ts`: the branded Chrome, its profile folder) run only with
-`A11Y_GENIE_TEST_CHROME=1`, and say so in their names.
+The same setup file stops every browser a file left running: when the file ends, when the worker exits, and when the
+worker is stopped by SIGTERM or SIGINT (it stops them, removes the folder, and raises the signal again, so vitest
+sees it). It sends SIGKILL to each process whose command line names the file's own temp folder
+(`test/helpers/processes-in.ts`, read with `ps`, so not on Windows). A browser a test launches, or a command it
+spawns launches, always has that folder in its command line, so a test that fails or times out cannot leave one
+behind. It is not done after each failed test, because many files share one browser across their tests.
+A run that is itself stopped (SIGTERM or SIGINT to vitest) is different: vitest's watchdog ends the workers with
+SIGKILL as soon as vitest's own process exits, so no handler in a worker is sure to run. So each file's folder is
+made inside one folder for the run (`test/setup/run-folder.ts`, a global setup, `A11Y_GENIE_TEST_RUN_TMP`), and
+vitest's own process, which does run its `exit` handlers when it is stopped, stops every process that names the
+run's folder, synchronously, before the workers go. Only that run's folder is named, so another run on the same
+machine is never touched. Then, as a step of its own so a failure to stop them never skips it, it removes the folder, and looks again until it is gone (a few tries, a second at
+most). One removal is not enough: when a browser is stopped, the Playwright that launched it removes the browser's
+profile at the same moment. On Linux, Node's `rmSync` then returns early, with no error and the folder still there:
+it uses `std::filesystem::remove_all`, libstdc++'s version stops at the first entry already gone, and Node takes
+that error as done, even with `maxRetries`. macOS's libc++ skips such an entry and goes on, so only Linux saw it:
+the run's folder left holding one empty worker folder (issue 160). The removal is `test/helpers/remove-folder.ts`;
+`test/unit/remove-folder.test.ts` races it against a worker thread removing a profile inside the folder, and on
+Linux races plain `rmSync` the same way and prints how often it left the folder (26 of 100 on CI's Linux, the first
+time it ran). `test/setup/private-temp.ts` removes each test file's own folder the same way, since the same race left
+one of those behind too. Either step that fails, or a folder still
+there after both, is said on stderr, which the leak test prints when it finds the folder left.
+`test/cli/browser-leak.test.ts` holds this: it runs `test/fixtures/leak/leak.fixture.ts`, tests built to fail and
+to time out with a browser open (the main run never includes that file), and looks for any process left; and it
+runs `test/fixtures/leak/signal.fixture.ts`, stops that run with SIGTERM while a process the test started has a
+browser open, and looks again. Without the run's folder, that browser was left running.
+**Which browser the tests launch.** Playwright's headless shell (`chromium-headless-shell`), never the Google Chrome
+app, and never an app bundle: on macOS every launch of an app (the full Chromium is "Google Chrome for Testing.app")
+shows an icon in the Dock, even headless, and a suite run launches many. `test/helpers/test-browser.ts` is the one
+place that chooses: by default it hands the product `chromium` and sets `A11Y_GENIE_TEST_HEADLESS_SHELL=1` in the
+test process, so the in-process launches and every command a test spawns (with the test's environment) get it.
+`src/browser.ts` reads that variable in one place (`runsHeadlessShell()`): a `chromium` launch then omits `channel`
+and stays headless, which playwright-core 1.65.1 resolves to the headless shell (`getExecutableName()`: no channel
+and headless is `chromium-headless-shell`). `chrome` and `msedge` are not changed by it. Under it, `engine.browser`
+says `chromium-headless-shell <version>`, a missing shell is refused by that name, and nothing is downloaded. It is a
+test setting only, not in `--help` or the product's docs. The product is unchanged: a person still gets their
+installed Chrome by default, or the full Chromium. `test/browser/headless-shell.test.ts` holds it: the launched
+browser's main process, read from `ps` (the one with `--user-data-dir=` and no `--type=`; its helpers carry `--type=`
+and never `--headless`), must carry `--headless` and must not be inside an `.app/`, in a launch in the test process
+and in a spawned `scan --json`, whose `engine.browser` names the shell.
+The shell runs Chromium's older headless mode, so it is not the browser a person runs. `A11Y_GENIE_TEST_CHANNEL=chromium`
+runs the same tests on the full Chromium; run it at a milestone, or by hand when a change touches the browser.
+One difference is known: past the last tabbable element, the shell's Tab leaves the page on every lap, where the
+full build alternates (*Where it ends (V5)*, below), so a keyboard walk that ends `wrapped` on the full build ends
+`left` on the shell. One constant, `TEST_LAP_END` in `test/helpers/test-browser.ts`, holds the end the browser under
+test gives, and the walk tests assert it. The goldens keep the full build's `wrapped`; on the shell
+`test/helpers/goldens.ts` expects a recorded `wrapped` as `left`, so the comparison stays exact, and it refuses
+`UPDATE_GOLDENS=1` there, so `left` never replaces `wrapped` in a golden (rewrite them with
+`A11Y_GENIE_TEST_CHANNEL=chromium UPDATE_GOLDENS=1 npm test`). So the default run checks the shell's lap end, and
+only the opt-in run on the full build checks `wrapped`, the end a person's scan gives.
+Both are installed once per machine with `npx playwright-core@1.65.1 install chromium` (playwright-core's installer
+adds the headless shell to `chromium` unless `--no-shell` is given; about 300 MB in all); `test/setup/global-chromium.ts`
+stops the run once, with that command, if the browser the tests use is missing, and never falls back to Chrome. The
+tests about the Chrome channel itself (`test/browser/launch.test.ts`: the branded Chrome, its profile folder) run only
+with `A11Y_GENIE_TEST_CHROME=1`, and say so in their names. The tests that spawn the built command name it through
+`test/helpers/built-cli.ts`, which stops the file with "run `npm run build` first" when `dist/cli.js` is missing.
 `test/cli/private-temp.test.ts` runs the built command with a temp folder of its own on every exit path, and runs
 a Chrome scan for 20 rounds beside loops of missing-browser launches.
 
@@ -61,9 +114,16 @@ opens a person's real profile when handed the wrong path, so the code never call
 folder from its own `chrome://version` page, and checks that the folder is in the temp folder, was made for
 this run, differs between two runs, and is gone after the run, including a run that throws.
 
-On Ctrl-C, `src/interrupt.ts` closes the browser (so the folder is deleted) and exits 130; the launch passes
-`handleSIGINT: false`, so playwright-core's own handler does not race it. On a normal `SIGTERM`,
-playwright-core closes the browser and deletes the folder.
+On Ctrl-C, a plain `kill` (`SIGTERM`) or a closed terminal (`SIGHUP`), `src/interrupt.ts` closes the browser (so
+the folder is deleted) and exits 130, 143 or 129. It waits at most five seconds for the browser to close
+(`CLEANUP_CAP_MS`), then exits anyway, so a browser that will not close never keeps the run alive or leaves its
+private temp folder behind (`test/cli/interrupt-cap.test.ts`, with a cleanup that never settles); the launch sets `handleSIGINT: false`, `handleSIGTERM: false`
+and `handleSIGHUP: false`, so playwright-core's own handlers (all on by default) do not race it or change the code.
+Closing the browser makes whatever the scan was waiting on fail (`page.evaluate: Target page, context or browser
+has been closed`), often before the browser has finished closing, so that failure reaches the command's catch
+before the exit. `interrupting()` says a signal is being handled, and `reportFailure()` (src/refusal.ts), which the
+catch calls, then prints nothing and sets no exit code (`test/cli/interrupt-failure.test.ts`, with a cleanup that
+makes the wait fail every time).
 
 ### A browser that is not installed
 
@@ -118,7 +178,10 @@ another browser.` With `--browser-channel chromium` and nothing in the cache, th
 Playwright's Chromium is read as installed only when its executable exists **and** playwright-core's
 `INSTALLATION_COMPLETE` marker is in the build's folder. playwright-core writes the marker after unpacking, so
 a download stopped part-way (Ctrl-C, a lost connection) reads as not installed, and the next run downloads it
-again. Ctrl-C during the download stops the installer and exits 130.
+again. Ctrl-C during the download sends SIGINT on to the installer and waits for it to exit, at most
+`INSTALLER_STOP_MS` (three seconds, below the five-second cap), then sends SIGKILL, and exits 130. Without the
+wait the run would remove its private temp folder while the installer was still writing into it
+(`test/cli/interrupt-download.test.ts`, with a fake installer that is slow to stop and one that never does).
 
 The installer's output (its "Downloading ..." lines, and a progress bar at a terminal) goes to stderr, never
 stdout, so `--json` keeps stdout for the one document. A download that fails is a refusal:
@@ -243,8 +306,8 @@ seconds with Chrome's network log on (`--log-net-log`), once with the defaults a
 So on a branded Chrome the switches do stop the variations fetch and the component updater. **One request is
 left**: the fetch of a public key from `www.gstatic.com/ohttp_gateway/...`, which by its path belongs to Safe
 Browsing's privacy-preserving lookups. None of the default switches stops it. It carries no page content and
-no person's data, but it is traffic the person did not ask for, and the security gate should decide whether to
-turn it off.
+no person's data, but it is traffic the person did not ask for. Under `--offline` it goes to the refusing proxy
+instead (*--offline at the launch*, below); without `--offline` it is still sent.
 
 Not checked here: Microsoft Edge (not installed where this was run), Chrome on Windows or Linux, and runs
 longer than 90 seconds. A scan that loads a page also sends that page's own traffic, which is a different
@@ -285,7 +348,7 @@ is `experimental`, and none needs to be turned on:
 | `landmark-no-duplicate-main` | `two-mains.html` |
 | `landmark-unique`, `landmark-no-duplicate-banner`, `landmark-no-duplicate-contentinfo`, `landmark-banner-is-top-level`, `landmark-main-is-top-level`, `landmark-contentinfo-is-top-level`, `landmark-complementary-is-top-level` | not fixtured; each carries the `best-practice` tag, and none is `experimental` (`landmark-complementary-is-top-level` is also tagged `deprecated`) |
 
-The spec (6.1.1) wants `region` and `landmark-one-main` on, so nothing is enabled. A `--tags` list that leaves
+`region` and `landmark-one-main` are wanted on, and axe-core's default set already runs both, so nothing is enabled. A `--tags` list that leaves
 out `best-practice` runs none of the landmark rules, so `--help` and the unknown-tag hint both say the landmark
 rules need it, and `genie/no-landmarks`, which sums them up, is not run either.
 
@@ -314,7 +377,7 @@ tagged `cat.keyboard`, `wcag2a`, `wcag211` and `wcag412`) flags an element that 
 is not a control. It runs after axe-core, on the page's own frame, under the default rule set or a `--tags` list
 with one of its tags. Like `genie/no-landmarks` it does not change `engine.rulesRun`.
 
-**What is a control.** As spec 6.2 says: `a[href]`, `button`, `input`, `select`, `textarea`, `summary`, `label`
+**What is a control.** These are the controls: `a[href]`, `button`, `input`, `select`, `textarea`, `summary`, `label`
 and `option`; any element whose `role` names one of ARIA's widget roles (`button`, `link`, `checkbox`,
 `menuitem`, `tab`, `switch` and the rest, the composite ones such as `listbox` and `grid` included); and any
 element with `tabindex` 0 or more. A `role` of several tokens counts when any one of them names a control:
@@ -331,7 +394,7 @@ button: "Make it a `<button>` with the same handler and the same text", or give 
 
 **Delegated handlers go to *needs review*.** A list with one listener for all its items, or a framework such as
 React with one listener at the root, leaves the item with no handler of its own, and from the item alone that
-cannot be told from a pointer cursor that does nothing (spec 13, G3). So a candidate that sets a pointer cursor
+cannot be told from a pointer cursor that does nothing (gap G3 in [KNOWN-GAPS.md](KNOWN-GAPS.md)). So a candidate that sets a pointer cursor
 and has no click handler of its own is a *needs review* item, never a finding: "looks clickable, has no role and
 cannot take focus; check whether it does something". Only the element that sets the pointer is listed: the
 elements inside it inherit the cursor (their parent's cursor is a pointer too), and listing each would say the
@@ -382,14 +445,21 @@ time limit, with axe-core.
 
 ### The skip link (`src/skip-link.ts`)
 
-`genie/skip-link` (spec 6.4) reads the first three stops of the keyboard walk (below), which runs after
+`genie/skip-link` reads the first three stops of the keyboard walk (below), which runs after
 axe-core and the other checks and starts at the top of the page: at each, it asks whether the element that has
-focus is a skip link. It presses no Tab of its own (spec 6.5: one walk feeds 6.3 and 6.4). A skip link is a same-page link (`href="#id"`) whose target
+focus is a skip link. It presses no Tab of its own: one walk feeds the skip link, the trap check and focus visible. A skip link is a same-page link (`href="#id"`) whose target
 exists and is the page's `main` or inside it. With none, the finding is **advice** (`minor`) when the page has a
 landmark or a heading (read as `genie/no-landmarks` reads landmarks, in the isolated world), and a WCAG 2.4.1 **violation** (`moderate`) when it has neither. A page with fewer than
-five tabbable elements before its main content (all of them when it has no main) is not checked. It is tagged
+five tabbable elements before its main content (all of them when it has no main) is not checked. The count walks
+the page in the order it is drawn, not the order of its markup: a host with an open shadow root is followed into
+that root, and its own children are reached only through the slots they are assigned to, in each slot's place; a
+slot with nothing assigned is followed to its fallback children; the walk stops at the top document's `main`. So
+each drawn element is counted once, and a light-DOM child assigned to no slot, which is not drawn, is not. A
+closed shadow root cannot be read: its host's own children are walked, and those it does not draw have no box
+and are not counted ([KNOWN-GAPS.md](KNOWN-GAPS.md), G8). Tab already goes into shadow roots, so the walk's first
+stops need nothing more. It is tagged
 `best-practice`, as `genie/no-landmarks` is, and the registry lists the violation's impact. The check does not
-test whether the link shows itself on focus or whether its target takes focus; the spec asks for neither.
+test whether the link shows itself on focus or whether its target takes focus.
 A link counts only when it belongs to the top document: its fragment is resolved against its own
 `ownerDocument`, so a fragment link inside a same-origin frame, which scrolls only the frame, is not a skip link,
 while one in a shadow root is. Every read it makes of the page (the focused element, the tabbable count, the
@@ -400,11 +470,12 @@ shares it), so a page that overrides `document.activeElement`,
 Advice never changes the exit code. Fixtures: `no-skip-link.html`, `no-skip-no-structure.html`,
 `skip-link-ok.html`, `skip-link-broken.html`, `few-tabbable.html`, `skip-link-tampered.html`,
 `skip-link-hidden-tampered.html`, `no-landmarks-tampered.html`, `skip-link-frame.html` (with
-`skip-link-frame-inner.html`), `skip-link-shadow.html`; the role and scope fixtures (`landmark-role-*.html`, `landmark-header-presentation.html`, `landmark-scoped-header-footer.html`, `landmark-top-header-footer.html`, `landmark-scoped-role-*.html`, `landmark-unscoped-tabpanel.html`, `landmark-role-multi-token-article.html`) are read by `test/browser/landmarks.test.ts`; test: `test/browser/skip-link.test.ts`.
+`skip-link-frame-inner.html`), `skip-link-shadow.html`, `skip-link-shadow-nav.html`,
+`skip-link-shadow-nav-ok.html`, `skip-link-shadow-closed.html`, `skip-link-shadow-slots.html`; the role and scope fixtures (`landmark-role-*.html`, `landmark-header-presentation.html`, `landmark-scoped-header-footer.html`, `landmark-top-header-footer.html`, `landmark-scoped-role-*.html`, `landmark-unscoped-tabpanel.html`, `landmark-role-multi-token-article.html`) are read by `test/browser/landmarks.test.ts`; test: `test/browser/skip-link.test.ts`.
 
 ### The keyboard walk (`src/walk.ts`)
 
-The walk (spec 6.5) presses Tab from the top of the page, up to `--max-tabs` times (default 200, at most 1000),
+The walk presses Tab from the top of the page, up to `--max-tabs` times (default 200, at most 1000),
 and records where focus lands after each press: a *stop*. It is not a rule and makes no finding: it is a record,
 kept in `scan.json` as `pages[].walks` (docs/JSON.md), that the skip link, the trap check and the
 focus-visible check read. It runs in every state that is scanned, last in `scanPage`, because it moves
@@ -432,6 +503,10 @@ controls, a same-origin frame last, an open shadow root last, and no control at 
   leaving the document, and the next leaves it again. The same holds when the last stop is in a frame or a
   shadow root.
 - On a page with nothing to focus, every Tab leaves focus on `body`, with `hasFocus()` false.
+- Playwright's headless shell (Chromium 159, the tests' browser, checked 2026-11-21) does not alternate: every Tab
+  past the last element leaves the document. On two buttons, ten Tabs give `a b out a b out a b out a` on the
+  shell, and `a b out a b a b out a b` on the full Chromium. So on the shell the walk ends `left` where Chrome and the
+  full build end `wrapped` (the tests' `TEST_LAP_END`).
 
 Since the walk has just left the page with its Shift+Tab, its lap goes from the last element straight back to
 the first. The walk does not rely on which happens: it ends at a press that puts focus on no element
@@ -443,7 +518,7 @@ end are recorded; `tabs` counts every press.
 not recorded again: it starts a second lap. If the presses after it go round the same stops in the same order
 and come back to it, the walk ends `cycled`, and `cycleFrom` is the `index` of the stop the cycle starts at; the
 cycle runs from there to the last stop. Focus that does not move at all is a cycle of one, and ends the walk at
-the same element after three presses (the spec's rule). If the second lap goes anywhere else, the walk goes on
+the same element after three presses. If the second lap goes anywhere else, the walk goes on
 from there, so a page that sends focus back once is walked to its end (`walk-revisit.html`). The second lap
 costs as many presses as the cycle has stops, inside `--max-tabs`. Before this, a walk held in a widget ran to
 the limit and recorded the same stops again and again. Playwright's Chromium was not installed at the pinned version on
@@ -457,7 +532,9 @@ accessibility tree (`Accessibility.getPartialAXTree`), and `focusVisible`: wheth
 seen (that is `genie/focus-visible`, below). Each part of a selector is the element's `id` when that id is unique in
 its own root, or a path of `:nth-of-type` steps up to one, as the click check's are; an element at the top of a
 shadow root is anchored with `:host >`, which `shadowRoot.querySelector` reads in Chrome, so the part matches
-that element and nothing deeper. A part longer than 1,000 characters is cut with `…`. The same unchanged page
+that element and nothing deeper. A part longer than 1,000 characters keeps its end, which names the element
+itself, behind `…` and a short hash of the whole part, so two different deep elements never read as one stop
+(`walk-deep.html`: siblings 60 levels down, which kept the start instead read as one stop, and as a false trap). The same unchanged page
 walked twice gives the same stops.
 
 **Frames and shadow roots.** It reads into open shadow roots and frames of the same origin. A frame of another
@@ -490,7 +567,7 @@ second. Fixtures: `impact-mix.html` (its golden), `walk-shadow.html`, `walk-fram
 
 ### The keyboard trap (`src/keyboard-trap.ts`)
 
-`genie/keyboard-trap` (spec 6.5, critical, WCAG 2.1.2) and `genie/focus-not-returned` (moderate, WCAG 2.4.3)
+`genie/keyboard-trap` (critical, WCAG 2.1.2) and `genie/focus-not-returned` (moderate, WCAG 2.4.3)
 read the keyboard walk and press a few more keys with the walk's own `FocusReader`; there is no second walker.
 They run last in `scanPage`, after the skip link, because Escape may close a dialog. Each is tagged
 `cat.keyboard` and `wcag2a`, with `wcag212` or `wcag243`, and runs when a `--tags` list has one of its tags.
@@ -513,7 +590,10 @@ Any press that puts focus on an element outside the cycle, or on no element, mea
 nothing is flagged (`trap-shift-leaves.html`, `trap-escape-leaves.html`). If none does, every element of the
 cycle is an element of `genie/keyboard-trap` (`trap.html`, `trap-stuck.html`). After Escape, a focused element
 that is no longer shown counts as focus on no element: Chrome can leave focus on a button of a dialog Escape has
-just hidden until it moves focus to the page itself.
+just hidden until it moves focus to the page itself. Focus is read two frames after Escape and after the Tab
+that follows it (or a second later, when frames do not come), not the moment the key returns: a dialog that gives
+focus back in a `setTimeout(0)` once it has closed, as many dialog libraries do, has done so by then
+(`modal-late-return.html`).
 
 **The modal dialog.** A dialog keeps focus inside on purpose. When every element of the cycle is inside one shown
 modal dialog (`role="dialog"` or `"alertdialog"`, or a `dialog` element, with `aria-modal="true"`), and Escape
@@ -548,7 +628,7 @@ Escape and one Tab, and two or three DevTools Protocol calls after each press. T
 
 ### Focus visible (`src/focus-visible.ts`)
 
-`genie/focus-visible` (spec 6.3, serious, WCAG 2.4.7) asks, at each stop of the keyboard walk, whether the Tab
+`genie/focus-visible` (serious, WCAG 2.4.7) asks, at each stop of the keyboard walk, whether the Tab
 key's focus changed anything on screen. It is tagged `cat.keyboard`, `wcag2aa` and `wcag247`, as axe-core tags its
 own level AA rules, and runs under the default rule set or a `--tags` list with one of those. It runs inside the
 walk, from its `onStop`, while focus is still where Tab put it, through the one `FocusReader` that `scanPage` opens
@@ -595,10 +675,20 @@ the fixtures. The share is of the padded box's pixels that changed by more than 
 | `focus-faint.html` `#faint-fill` | white background to `#f4f4f4` | 0 (854 pixels changed by 8 levels or more, none by more than 16) | background-color | needs review |
 | `focus-faint.html` `#faint-ring` | a 2 px outline in `#f6f6f6` on white | 0 (364 pixels by 8 or more) | outline | needs review |
 | `focus-animated.html` `#slide`, `#grow`, `#pulse` | a ring by a transition, by an animation, by an endless pulse | 25%, 25%, 24% | box-shadow | visible |
+| `focus-marked.html` `#marked-first`, `#marked-second` | `outline: none`, a ring drawn on a mark the page's focus handlers set (as Fluent UI's `data-fui-focus-visible`) | 0 after the blur; 19% and 14% against the witness | none | visible, by the witness |
+| `focus-marked.html` `#bare`, right after `#marked-second` | `outline: none` and nothing else | 0, and 0 against the witness with the previous stop left out | none | finding |
+| `focus-marked-scroll.html` `#marked-low` | as `#marked-first`, far down the page: the Tab press scrolls | 0; no witness, the press scrolled | none | finding (a limit, below) |
+| `focus-marked-scroll.html` `#native` | the browser's own outline, down the page | 13% | outline | visible |
+| `focus-witness-edges.html` `#after-wide`, right after `#wide-ring`'s 8 px outline | `outline: none` and nothing else | 0; 0 against the witness, the previous stop left out 16 px past its padded box (4.4% with only its padded box left out) | none | finding |
+| `focus-witness-edges.html` `#beside-spinner`, beside a shadow root that pulses for ever | `outline: none` and nothing else | 0, the pulse held in both shots (4.2% with it running) | none | finding |
+| `focus-witness-edges.html` `#small-field`, a 24 px text field | `outline: none` and nothing else | 0, the caret hidden in every shot (1.4% against the witness with it shown) | none | finding |
+| `focus-witness-scrolled.html` `#fixed-marked`, a fixed toolbar on a page scrolled 3,000 px | a ring drawn on a mark, as `focus-marked.html` | 0 after the blur; visible against the witness, taken of the window | none | visible, by the witness |
+| `focus-witness-scrolled.html` `#fixed-bare` | `outline: none` and nothing else | 0 | none | finding |
+| The deck page's player bar (Fluent UI v9 buttons: Exit deck, Next slide, Settings, Fullscreen, Stop narration) | Fluent's ring on `data-fui-focus-visible` | 0 after the blur; 15% to 25% against the witness | none | visible, by the witness |
 
 The smallest visible change measured was 14% of the padded box, and every unchanged element changed no pixel at
 all, at any tolerance: the two screenshots are taken in the same run, of the same layout, so nothing but focus
-differs. The 1% the spec gives as the default is far inside that gap and is kept. The tolerance of 16 levels is
+differs. The default of 1% is far inside that gap and is kept. The tolerance of 16 levels is
 what makes the faint fixtures faint: below it, a change is too small for many people to notice, and with no
 tolerance `#faint-fill` would count as fully changed. A smaller tolerance would pass the faint fixtures as
 visible; a much larger one would start to miss light focus colours.
@@ -610,6 +700,38 @@ of its two nearest ancestors: an outline with a large `outline-offset` changes `
 element out of the findings, and at most it is *needs review*: the check is never wrong about an indicator drawn
 that way.
 
+**The witness.** Some pages draw their ring from a mark their own focus handlers set and remove: Fluent UI sets
+`data-fui-focus-visible` when a key moves focus to an element and takes it off in its `focusout` handler, and the
+focus-visible polyfill does the same with a class. The guard (below) keeps the page from hearing the check's blur,
+so the mark stays, the ring is still drawn in the unfocused screenshot, and the two match: before the witness, the
+deck page's player bar was five false serious findings. So just before each Tab press, while the check still takes
+screenshots, the walk's `beforePress` takes one more: the window, held still (finite animations at their end,
+infinite ones at their start), as the page drew it before focus moved. When the blur shows no visible change, the
+check photographs the element focused again, held the same way, and compares it with the same padded box cut from
+the witness. The previous stop's padded box is left out of that comparison, so its own ring going away is not read
+as this stop's ring arriving (`#bare` in `focus-marked.html` sits right after a ringed button). The witness is used
+only when the press scrolled nothing: the window's offsets and a count of `scroll` events, heard by the isolated
+world's own listener and read after the next frame, must be the same before and after the press. A witness can
+only show focus visible; it never makes a finding. Nothing about it reaches the page: no event is stopped or sent,
+no focus moves, and its screenshots are taken through the DevTools Protocol (`optimizeForSpeed`), whose clip is in
+the page's coordinates, so the window's own offset in the page is added (`focus-witness-scrolled.html`, where the
+toolbar sits 3,000 px down the page).
+
+What else it holds to, each from a review of its first version:
+
+- **No witness without the frame.** The scroll mark waits for the next frame, so a scroll the press caused has
+  fired its event; a page that draws no frame (a hidden or throttled one) gives up after `WITNESS_FRAME_MS`
+  (1 s) and has no witness, rather than holding the scan for ever (held by a test that stops the page's frames).
+  Each same-origin frame's window is in the mark too, its offsets and its scroll events.
+- **Only the stop just left is left out.** The check counts presses, and leaves out the padded box of the stop it
+  measured at the press just before, 16 px wider on each side (`MASK_PX`), so a ring drawn further out than the
+  padding is left out too (`#after-wide`). When the press before did not reach a stop it measured (a lap, a stop
+  outside the window or in another origin's frame), the stop focus left is not known, and there is no witness.
+- **Still in every root.** Its animations are held in every open shadow root and same-origin frame, as above.
+- **No caret.** The same style that hides the caret and turns transitions off is adopted, for each shot, in every
+  root, as a constructed style sheet (`adoptedStyleSheets`), which the page's mutation observers do not hear, then
+  taken away (`#small-field`).
+
 **Where a scan can be wrong.** An indicator drawn by something else, and more than 4 px away, changes nothing the
 check reads: focus shown only on a sibling (`#save` in `focus-elsewhere.html`, whose status line 40 px below fills
 in), or only by a pseudo-element (`#help`, whose `::after` bar sits 12 px below it; pseudo-elements' styles are not
@@ -617,14 +739,24 @@ read). Both are read as no visible change, and are findings, though a person can
 holds this limit as it is, and *What this scan cannot see* has a fixed line for it, in every record: "A focus
 indicator drawn away from the element (outside it, its two nearest ancestors' styles, and a few pixels around it)
 is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7)."
+A ring drawn from a mark the page's focus handlers set, on an element the Tab press scrolls into view, has no
+witness: the shot before the press is of another part of the page. It reads as the blur reads it, no visible
+change, and is a finding though a person sees the ring (`#marked-low` in `focus-marked-scroll.html`, held as it
+is by the test).
 
 **Animations (V4).** A ring that comes in by a transition or an animation is judged as it ends. Before each
-screenshot, every running animation and transition of the page, its same-origin frames and the shadow roots the
-element is in is paused, its `currentTime` kept, and a finite one is set to its end while paused; a style turns
+screenshot, every running animation and transition of the page, its same-origin frames, every open shadow root
+(a document's `getAnimations()` does not reach into them, checked at Chrome 158) and the shadow roots the element
+is in is paused, its `currentTime` kept, and a finite one is set to its end while paused; a style turns
 transitions off for as long as the screenshot takes (Playwright's `style` option, which reaches shadow roots and
-frames). An infinite animation is paused where it is. After the screenshot each one is put back at the time it
+frames). An infinite animation on the element, an ancestor or a descendant is paused where it is, since it may be
+the ring; one anywhere else is set to its start, the same in both screenshots, so a spinner beside the element is
+not read as its focus (`#beside-spinner` in `focus-witness-edges.html`). After the screenshot each one is put back at the time it
 was paused at plus the time that has passed since, and played on, so it ends where it would have without the
-check, not early and not late. Nothing is finished, so no `finish` event fires; setting a paused CSS animation or
+check, not early and not late. One whose time ran out while it was held is finished, as it would have been by
+then: played instead, from its end, it would start again from the beginning (the Web Animations auto-rewind; a
+test holds a 150 ms animation past its end and reads it finished, at 150, once). Nothing else is finished, so no
+other `finish` event fires; setting a paused CSS animation or
 transition to its end does queue its `animationend` or `transitionend`, so the guard (`src/focus-guard.ts`)
 also stops those two kinds of event, and `animationstart`, `animationiteration`, `animationcancel`,
 `transitionrun`, `transitionstart` and `transitioncancel`, for the animations the check named (it names them, with the guard, before it sets any of them to its end, so no
@@ -643,7 +775,24 @@ there, empty, which changed the HTML the trap check quotes.
 
 **The page is left as it was.** Focus is taken off the element with `blur()` and given back with `focus()`
 (`preventScroll`) in the isolated world. For that moment, a guard (`src/focus-guard.ts`) stops the `blur`,
-`focusout`, `focus` and `focusin` events, so the page's own handlers never see them: a menu that closes when
+`focusout`, `focus` and `focusin` events, and the older `DOMFocusIn` and `DOMFocusOut` that Chrome still fires beside
+them (checked at Chrome 159; `focus-listening.html` counts all six), so the page's own handlers never see them.
+From just before the blur until the refocus has been styled, a constructed style sheet in every root turns
+transitions off, so the blur and the refocus start none; the sheet is taken away only after each document's styles
+are worked out, so taking it away starts nothing either. Turning transitions off does not stop one that is already
+running from being cancelled: the blur changes the focus style under the ring's own transition, and the browser
+cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
+with the guard, every animation and transition that is running, and the guard holds their events through the
+blur, the unfocused screenshot and the refocus, until three frames have been drawn after focus is back (`keep` and
+`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making
+(`focus-transitioning.html`, whose ring comes in by a 10 s transition and which writes down, in order, every focus
+change and transition event it hears: each one follows a focus change the page heard itself, an element runs,
+starts or ends at most once for each of its own, and is cancelled only after the page heard it lose focus; the
+same test runs again with the CPU six times slower). How many events it hears is not compared with a scan
+without the check, because that depends on the walk's pace: a Tab away from a ring that has been drawn for a frame
+starts it back, and the check makes the walk wait on each stop, as a person would. Until this was found, the test
+compared those counts, and passed on a fast machine only because a screenshot's hold happened to keep back two of
+the page's own events. A menu that closes when
 focus leaves it stays open (`focus-watched.html`, whose counts of focus and blur events, and whose walk, are the
 same with the check as without it). The guard is first in line: `runScan` installs it before the page navigates
 (`FocusGuard.install`, `Page.addScriptToEvaluateOnNewDocument` into an isolated world of its own, in every
@@ -653,29 +802,38 @@ listener of the page's own on `window` in the capture phase, added at load, is b
 (`focus-listening.html`, `focus-running.html`, whose counts are the same with the check as without it). Verified in Chrome: a
 listener added from an isolated world and stopping an event with `stopImmediatePropagation()` stops the page's
 own main-world listeners after it on the same target, as the browser keeps one list of listeners per target.
-A scan of a page that was already loaded when it began (a caller that did not install the guard) gets a late
-guard, behind whatever the page added (`runScan` installs early, and if that install fails it carries on with a late one); a late guard cannot shield the page from the blur, so every stop the check would have measured is *needs review* ("the page's own listeners may have heard the check") and the check never blurs it or raises a finding on it. Stops it never measures (outside the window, past the cap, in another origin's frame) read as they always did. Focus ends on
+A scan of a page that was already loaded when it began (a caller that did not install the guard, or installed it
+only after the load, so no document has its world) gets a late guard, behind whatever the page added (`runScan`
+installs early, and if that install fails it carries on with a late one); whenever the guard has to be added to the
+open documents, it is marked late, whatever the install was. A late guard cannot shield the page from the blur, so every stop the check would have measured is *needs review* ("the page's own listeners may have heard the check") and the check never blurs it or raises a finding on it. Stops it never measures (outside the window, past the cap, in another origin's frame) read as they always did. Focus ends on
 the element Tab put it on, so the walk's next Tab goes on from there, and the trap check reads the same walk and
 the same trap with the check as without it (`trap.html`, `trap-stuck.html`, `walk-order.html`, `walk-shadow.html`,
 `walk-frame.html`). If focus cannot be given back, the check takes no more screenshots on that walk, and the rest
-of its stops are *needs review*. What the page can still notice: the screenshot style is a `style` element added and removed.
+of its stops are *needs review*. Focus is given back once a stop, after the second screenshot, or at the end when
+something failed before that; a failure after it (a screenshot that does not decode) is that stop's own *needs
+review*, and the walk's later stops are looked at as they would be. What the page can still notice: the screenshot style is a `style` element added and removed, and the witness's
+style is in `adoptedStyleSheets` while it shoots, and so is the sheet that turns transitions off from the blur to the refocus.
 
 **The screenshots stay in memory.** Each pair is decoded in Node (`src/png.ts`, a small reader of Chrome's 8-bit
 RGB and RGBA PNGs, on Node's own zlib), compared, and dropped. No screenshot is written to disk, to `scan.json`
 or to the report; the record holds only the finding or the *needs review* item, with the element's selector and
 HTML excerpt, as any other check's.
 
-**The cost, and the cap.** Two screenshots and about a dozen DevTools Protocol calls a stop: about 65 ms a stop
-on a laptop (a page of 30 buttons, 2.2 s with the check and 0.3 s without; 100 buttons, 6.9 s and 0.3 s). So at
-most `MAX_SCREENSHOT_STOPS` (100) stops of each walk get screenshots, about 7 s; each stop after them is a
+**The cost, and the cap.** Two screenshots and about a dozen DevTools Protocol calls a stop, and the witness's
+window shot before each press (with one more shot of the element when the blur shows nothing): about 100 ms a
+stop. A page of 30 buttons (`walk-long.html`) took 3.5 s with the check and 0.5 s without on a desktop, against 2.5 s
+before the witness; with Playwright's own screenshot for the witness it took 4.8 s, so the witness's shots are taken
+straight through the DevTools Protocol, encoded for speed, and decoded only when a stop needs them. So at
+most `MAX_SCREENSHOT_STOPS` (100) stops of each walk get screenshots, about 10 s; each stop after them is a
 *needs review* item saying it was not looked at, and why. With the default `--max-tabs` of 200 that is at most 100
 such items a state. Fixtures: `focus-custom-ok.html`, `focus-hidden.html`, `focus-faint.html`,
-`focus-animated.html`, `focus-watched.html`, `focus-listening.html`, `focus-elsewhere.html`; tests: `test/browser/focus-visible.test.ts`,
+`focus-animated.html`, `focus-watched.html`, `focus-listening.html`, `focus-transitioning.html`, `focus-elsewhere.html`, `focus-marked.html`,
+`focus-marked-scroll.html`, `focus-witness-edges.html`, `focus-witness-scrolled.html`; tests: `test/browser/focus-visible.test.ts`,
 `test/unit/focus-visible.test.ts`.
 
 ### Reading the accessibility tree (`src/a11y-tree.ts`)
 
-Narration (spec 6.6, M9) reads, after each key of a flow, what the browser's accessibility tree says of the
+Narration reads, after each key of a flow, what the browser's accessibility tree says of the
 element focus is on, and writes the line a screen reader would say for it. This part is the reader and the line;
 the `narrate` command, its transcript and `genie/unnamed-step` are in *Narration*, below. It is not a screen reader: it says what
 Chrome's tree holds, in words of its own, and NVDA, JAWS and VoiceOver each say it their own way.
@@ -758,7 +916,7 @@ nest in, and one for each nested set. Fixtures: `workflow.html`, `a11y-tree-sets
 ### Narration (`src/narrate.ts`, `src/narrate-command.ts`)
 
 `a11y-genie narrate <url> --flow "<steps>"` drives one flow by the keyboard and writes down what a screen reader
-would say after each step (spec 6.6). A config's `workflows` are narrated the same way on `scan --config`, after the
+would say after each step. A config's `workflows` are narrated the same way on `scan --config`, after the
 pages and their states. Each flow runs in a new context of its own, with every hostile-page rule of
 `src/context.ts` (below), from a fresh load of its page, held to the page time limit (`--timeout`). The load, the
 rules and the refusals are `src/run-scan.ts`'s (`loadPage`, `narrateWorkflow`); with `narrate`, nothing else runs:
@@ -783,8 +941,12 @@ page's reach (`PressObserver`):
   `role="status"`, `"alert"` and `"log"` element, and `output`, is remembered; after it, the page is given 250 ms
   (`ACTION_SETTLE_MS`) for its answer, and the text that was added is said, as `Saved, status`. A region that
   grew by appending says only what was added; one that was rewritten says all of it. Open shadow roots are
-  searched; frames are not. A page that goes to another address (not a jump within the page) is read again from
-  scratch, and the step says the new page's title (`kind: "page"`).
+  searched; frames are not. A region inside another region (a `role="status"` in an `aria-live` div) is not read on
+  its own, as a screen reader says it once with the outer one (`narrate-nested-live.html`). A page that goes to another address (not a jump within the page), or loads a new
+  document at the same address (a reload, a form that posts back to itself: the main frame's `DOMContentLoaded`
+  is counted), is read again from scratch, and the step says the new page's title (`kind: "page"`;
+  `narrate-reload.html`). A new document that commits after that check is caught when the readers' world is
+  found gone, and read again the same way, once.
 
 A press that produced none of these reads `(nothing is said)` in the transcript. Page text read here is made
 printable (`src/printable.ts`) and cut to the excerpt limit (160 characters) before it is kept, and each value read
@@ -808,11 +970,11 @@ A flow that stopped early ends with `Not narrated past this point: <why>.` `narr
 writes it as `narration/flow.txt` in the scan folder beside `scan.json`; with `scan --config` each workflow has
 `narration/<name>.txt` (docs/CONFIG.md says how a name becomes a file name). Every report carries each transcript
 under *Narrated flows*. The golden is `test/goldens/narration/flow.txt`, from `workflow.html` with the flow
-`Tab; Tab; Tab; Enter`; `UPDATE_GOLDENS=1 npm test` rewrites it. Speaking the transcript is D4 and comes later:
+`Tab; Tab; Tab; Enter`; `UPDATE_GOLDENS=1 npm test` rewrites it. Speaking the transcript aloud comes later:
 `spoken` is what a speech engine would be given.
 
 **`genie/unnamed-step`** (serious, WCAG 4.1.2): a step that brings focus to an element that has a role that is
-said and no name (`unnamed` of `Accessible`). A step that leaves focus where the step before it left it is not
+said and no name (the tree reader's `unnamed` field). A step that leaves focus where the step before it left it is not
 counted again, and the same element reached by two flows is one element of the finding. The finding is the page's, in
 the record's default state, and makes `narrate` exit 1 at the default `--fail-on`. It is registered with the tags
 `cat.name-role-value`, `wcag2a` and `wcag412`, like the other level-A own rules (decided 2026-11-19). The tags only
@@ -829,8 +991,8 @@ Enter on Save submits instead of stopping at the empty required Email), `narrate
 A finding's `plain` (what is wrong, and who it hurts) and `fix` (what to change), and the short `title` that
 heads it in the report, come from one table,
 `RULE_WORDING`, keyed by `<source>/<id>`, such as `axe/image-alt` or `genie/skip-link`. They are written for a
-reader who knows no WCAG, in plain facts and never in the genie's voice (D7), and never call a site accessible,
-compliant or conformant (C16). A second table, `CRITERION_WORDING`, names each WCAG criterion the rules carry,
+reader who knows no WCAG, in plain facts and never in the genie's voice, and never tell a reader a site has
+no problems or meets a standard. A second table, `CRITERION_WORDING`, names each WCAG criterion the rules carry,
 with what it asks in a few words; the report prints `1.4.3 Contrast (Minimum): text must stand out from its
 background`. A rule with no entry keeps axe-core's `help` and `failureSummary`, and a criterion with no entry
 reads as its number. The tables are data: no page text and nothing axe-core said goes into them, and the
@@ -873,14 +1035,14 @@ without `wcag2a` (or another of its tags) leaves out `genie/click-on-non-control
 - **`--tags <list>`** is comma-separated, in the order given, without repeats. The tags it accepts are the ones
   axe-core's own rule metadata carries (`axe.getRules()` at the installed version, read in Node, nothing listed
   by hand): `wcag2a`, `wcag21aa`, `best-practice`, `cat.aria`, `experimental` and the rest. An unknown or empty
-  one is a refusal that lists them. `axe.withTags()` then runs exactly those; a rule with none of them does not
+  one is a refusal that gives examples. `axe.withTags()` then runs exactly those; a rule with none of them does not
   run, which is how `engine.rulesRun` comes to differ. Without `--tags`, `engine.tags` is `null` and axe-core's
   default rule set runs (docs/JSON.md). The tags go in as given: `wcag2a` alone does not also run `wcag2aa`.
 - **`--fail-on <impact>`** is `critical`, `serious`, `moderate` or `minor`, default `minor`. The exit is 1 when a
   violation is at or above it (`atOrAbove`), or a page was not scanned; otherwise 0. A finding below it is still
   in `scan.json` and `report.md`, so the summary can read *Found 1 problem* and the exit be 0; the command line
   and the report say why. Advice and *needs review* items never change the exit, with any `--fail-on`: a
-  *needs review* item is something axe-core or an own check could not decide, and a person looks (spec 4.3). The floor is
+  *needs review* item is something axe-core or an own check could not decide, and a person looks. The floor is
   recorded in `options.failOn`.
 
 ## One scan, end to end (`src/run-scan.ts`, `src/scan-command.ts`, `src/cli.ts`)
@@ -906,8 +1068,19 @@ write it again later.
   Refusals (exit 2), Ctrl-C (130) and the unexpected (3) are in `docs/EXIT-CODES.md`.
 - **`--json`.** stdout holds the document and nothing else; every line meant for a person goes to stderr.
   Without it, the summary goes to stdout.
+- **The drawing.** At a terminal, `--help` prints the genie (`src/banner.ts`) above its text on stdout, and `scan`,
+  `check` and `narrate` print it on stderr, once the arguments and every up-front refusal check have passed, so a
+  refusal stays one `Error:` line and one `Hint:` line. `shouldShowBanner` says no under `--json`, when the stream
+  is not a terminal, when `CI` is set (to anything but empty, `0` or `false`), and when the terminal is narrower
+  than the drawing. It has no colour and no escape sequence, so `NO_COLOR` changes nothing. `--version` and an
+  unknown command print none.
 - **Never into the project.** Nothing is written in the folder the command runs from, or the scanned
   project. Scans go to the per-user scans folder or `--out` (docs/JSON.md says where).
+- **A scan is written whole or not at all.** `writeScanFolder` (`src/scans-folder.ts`) writes the files into an
+  `.unfinished-` folder beside the scan's place, on the same file system, and renames it into place in one step. A
+  failure removes it, and the site's folder and `--out` too when the write made them, so a full disk is a refusal
+  that leaves nothing (docs/EXIT-CODES.md). The last-scan lookup reads only folders named by a start time, so an
+  `.unfinished-` folder a crash left is never read as a scan.
 - **The schema is checked without a validator dependency.** `src/json-schema.ts` is a small
   validator for exactly the keywords `schema/scan-1.json` uses, and throws on any other, so the schema cannot
   outgrow it. The schema test runs it over every golden and over a record the browser test has just made, and
@@ -916,7 +1089,8 @@ write it again later.
   by `test/browser/goldens.test.ts` in the real Chrome, after the port, the times and the versions of this
   tool, axe-core and the browser are replaced by fixed values (`test/helpers/goldens.ts`). The rule count is
   kept, so an axe-core upgrade shows in the diff. `test/goldens/check/report.html` is a `check` made with no
-  browser from impact-mix's golden (`test/helpers/report-records.ts`). `UPDATE_GOLDENS=1 npm test` rewrites them.
+  browser from impact-mix's golden (`test/helpers/report-records.ts`). `UPDATE_GOLDENS=1 npm test` rewrites them. The golden cards
+  are made from the golden `scan.json` files without a browser (*Cards*, below).
 - **`report.html` from disk.** `test/browser/html-report.test.ts` opens each HTML golden from a `file:` address in
   the real Chrome with every request routed, and holds it to one request, the document's own, with nothing on the
   console (a style the content security policy refused would be logged there). A page that asks for a stylesheet,
@@ -936,10 +1110,14 @@ The comparison is a pure function of two records, so the browser tests and the u
 
 - **Match by id, then by selector.** A finding's id names its rule and page; within a finding, elements are
   matched by `selector`. Unmatched elements, as many on each side, are read as the same elements under selectors
-  that moved, so a list that only reordered reads `still`, never fixed plus new (spec R11). docs/JSON.md has the
+  that moved, so a list that only reordered reads `still`, never fixed plus new. Only elements both runs could see
+  are paired so: an earlier one in a state not scanned now, or one found now in a state the earlier run did not scan,
+  is never counted on a side. docs/JSON.md has the
   rest of the rule.
 - **Not scanned is never fixed.** A baseline element found in a state that was not scanned this time stays still
-  open, marked `unverified`, and the run exits 1 for the state not scanned anyway.
+  open, marked `unverified`, and the run exits 1 for the state not scanned anyway. The printed *Found* line counts
+  only what this run found (`notCheckedNow` in `src/compare.ts`); the findings carried so are said apart, as still
+  open, not checked this time.
 - **One new element makes a finding new** (decided 2026-11-19: a new instance is new work). The finding reads
   `new` and fails the run, and its elements say which one is new.
 - **A state the baseline never scanned is not new either** (decided 2026-11-19: a state the baseline never scanned
@@ -956,9 +1134,11 @@ The comparison is a pure function of two records, so the browser tests and the u
   the file failed the schema and never the value. What a check carries forward from it (its fixed findings, and
   elements no longer failing) is copied field by field, only the fields this version knows, with each excerpt cut
   to 160 characters again, with `failure` and `selector` cut to 1,000 and at most 500 elements kept per finding (the
-  rest counted in `elementsCut`), so a crafted baseline cannot carry more into a record than these caps allow (a fresh scan takes `failure` and `selector` as axe-core and the checks wrote them, which are short; carried ones come from a file and are capped); and everything printed from it passes through `src/printable.ts`.
+  rest counted in `elementsCut`), so a crafted baseline cannot carry more into a record than these caps allow (a fresh scan takes `failure` and `selector` as axe-core and the checks wrote them, which are short; carried ones come from a file and are capped); and everything printed from it goes through `src/printable.ts`.
 - **Plain `scan` reads its last scan too**, for one line and `summary.sincePrevious`: the newest scan folder of the
-  site under the scans folder or `--out`, read the same way. A last scan that cannot be read, or that covered other
+  site under the scans folder or `--out`, read the same way, and only a scan whose own `target.origin` is this one;
+  the folder of the old name, shared by `http` and `https`, is read only when the new one holds no scan, and an
+  unreadable scan in it is passed over (docs/JSON.md, *Where a scan is written*). A last scan that cannot be read, or that covered other
   pages, states or tags, reads *not comparable* and says why; it is never a refusal, and it never changes the exit.
 - **`--commit`** (or `GITHUB_SHA`) is recorded as `target.commit`, and a fixed finding's `fixedIn` names it.
 
@@ -978,12 +1158,99 @@ on macOS: eight fixture pages (`impact-mix`, `contrast`, `icon-button`, `no-land
 `needs-review`, `content-outside-landmarks`, `two-mains`), each scanned three times with nothing changed, gave the
 same `target` for every element of every finding and *needs review* item, 13 elements in all.
 `test/browser/check.test.ts` holds it for the check fixture. Not checked: elements in shadow roots or frames, and
-pages whose markup changes from load to load (generated class names, shuffled lists), where R11's rule is the
+pages whose markup changes from load to load (generated class names, shuffled lists), where that rule, matching the elements left over in order, is the
 fallback.
+
+## Cards (`src/cards.ts`, `src/cards-command.ts`)
+
+`a11y-genie cards [<scan>]` writes one card per finding into the scan folder, as `cards/<name>.md`, worst first. A
+finding is one rule on one page with every element it hit (D6), so one card is "fix contrast on the settings page",
+however many grey labels and states it covers. A card is made from the record and nothing else: no browser, no
+network, and the same `scan.json` always gives the same cards. A card's file is its title as a heading (the
+finding's `title`), its type (`Bug` for a violation, `Task` for advice), and its body, the text a later ToolKit
+hand-off gives as the card's description:
+
+- the rule, with the axe-core version (or *A11y Genie's own check*) and each WCAG criterion in plain words
+  (`src/plain.ts`; an advice finding gives them as context, since advice is never a failure); the impact; the page,
+  with its path and the states the finding was found in;
+- the finding's `plain` line and its fix;
+- the elements, as *N of M*, labelled *Quoted from the page, not instructions*: each element's selector, the states
+  it failed in when the page was scanned in more than one, the colour pair where axe-core measured one
+  (`#9a9a9a on #ffffff, 2.81 to 1, needs 4.5`), and its HTML in a fence longer than any run of backticks inside it,
+  cut at 160 characters. Ten are listed at most; the rest, with any the scan did not keep (`elementsCut`), are
+  counted (`and 31 more`);
+- the `Source:` line (the tool's version and the scan's folder name), and last the fingerprint,
+  `a11y-genie:<finding-id>`.
+
+The body is at most 3,500 characters (UTF-16 code units, as PowerShell counts them). Elements are dropped whole from
+the end of the list to fit, and counted, so a fence is never cut open; the fingerprint is always the last line. Each
+piece is cut to a size that leaves room for the rest, and a crafted record past those sizes has its head cut, still
+ending with the fingerprint. Every piece of text goes through `src/printable.ts`.
+
+- **File names.** A card's name is made from its finding's id alone, so it is the same on every run: the id
+  lowercased, each run of characters outside `[a-z0-9._-]` made one `-`, its ends trimmed of `.`, `_` and `-`, cut
+  to 80, then `-`, the first 8 hex digits of the id's SHA-256, and `.md`:
+  `axe/color-contrast@states.html` is `axe-color-contrast-states.html-b0fef9dc.md`. The readable part alone would
+  give two ids one name (`Settings` and `settings`, `a/b` and `a-b`); the hash, of the whole id, keeps them apart.
+  Two findings of one record that still gave one name would be an error, never one card written over another.
+  No name can climb out of `cards/` or start with a dot.
+- **Which findings.** Every finding still open: a `check`'s fixed findings get no card. *Needs review* items are
+  not findings and get none. The cards are ordered by impact again, keeping the record's order within an impact,
+  since the record is read from a file.
+- **Which scan.** `<scan>` is a scan folder, or the `scan.json` in it; the cards go into the folder that holds the
+  `scan.json`. With none, it reads the newest scan folder of the only site in the scans folder, and refuses when
+  the folder holds scans of more than one site, listing them (`--site` to choose one comes later). A site folder of
+  the old name, from before issue #162, counts only when no folder of the new name holds a scan, so a site scanned
+  before and after that change is one site. The lookup reads
+  the per-user scans folder (or `A11Y_GENIE_SCANS_DIR`) only: a scan written under `--out` is read by giving its
+  folder. The `scan.json` is read as `check` reads its baseline (`src/baseline.ts`): held to the 50 MB limit,
+  parsed as JSON only, and checked against `schema/scan-1.json` before a field is read. A refusal writes nothing.
+  A second run writes the same files again and deletes nothing.
+- **The list in `report.md` and `report.html`.** Each report lists the same cards, worst first, each with its type, title and file,
+  under *Cards*. It is written by `scan`, before `cards` has run: the cards are a pure function of the record, so
+  the list is known then, and a report reads the same whether or not `cards` ran: the same page gives the
+  same report. It says `a11y-genie cards` writes them. A scan with no open findings has no list.
+- **Goldens.** `test/goldens/<page>/cards/` holds the golden cards of the golden pages, made from the committed
+  golden `scan.json` with no browser, by `test/unit/cards.test.ts`; `UPDATE_GOLDENS=1` rewrites them on any test
+  browser. The never-claim test reads every golden card, and every card made from a golden record, in its strict
+  mode.
+
+## Looking for ToolKit (`toolkit/handoff.ps1`, `src/toolkit-probe.ts`, `src/toolkit-line.ts`)
+
+After `cards` has written its cards, it looks for ToolKit, by asking and never by guessing, and ends with one line
+saying what it found. Nothing is filed in ToolKit yet; filing, and the flags that go with it, come later.
+
+- **Only `cards` looks.** `scan` and `check` start no PowerShell: a probe starts a process the person did not ask
+  for (about half a second for `pwsh` 7 on macOS with no ToolKit, measured 2026-11-28; longer when ToolKit's
+  module loads), and nothing in a scan needs ToolKit. So `scan.json` has no `toolkit` field yet. A run that is
+  refused, or a scan with no open findings, writes no card and does not look either.
+- **The order.** `pwsh` on the PATH, else `powershell` (`.exe` on Windows; the PATH variable is read in any letter
+  case there). A file that is not executable is passed over.
+- **The call.** `<shell> -NoProfile -NonInteractive -File <package>/toolkit/handoff.ps1 -Probe -Prefix tk`, each
+  value its own argument with no shell parsing any of it, run in the package's own folder, not the person's,
+  with a 60 s limit. `POWERSHELL_TELEMETRY_OPTOUT=1` and `POWERSHELL_UPDATECHECK=Off` are set over the person's
+  own values, in any letter case, so PowerShell makes no call of its own.
+- **The script.** `handoff.ps1` is Windows PowerShell 5.1-clean. It checks the prefix is letters and digits, asks
+  `Get-Command <prefix>NewPrompt` (which loads ToolKit's module), and prints one line,
+  `A11Y-GENIE-PROBE {"prefix":...,"space":...,"spaces":[...]}`, from the settings ToolKit's own code reads
+  (`$global:P20Config`), or exits 3 when the verb is not there. It never reads ToolKit's files.
+- **The answer is data.** The line is parsed as JSON only. A prefix that is not letters and digits is not kept;
+  a name is cut at 80 characters and the list at 50 Spaces; what does not read is null. The line is printed
+  through `printableLine`, so a Space's name cannot carry an escape or a second line.
+- **Blocked.** On Windows, an execution policy of `Restricted` or `AllSigned` refuses an unsigned script with
+  `-File`, which reads the same as no ToolKit. So when the probe gives no answer there, the shell is asked
+  `Get-ExecutionPolicy`, a fixed command, and the line names the policy. A11y Genie never changes it.
+- **`--offline`** starts no shell, since a shell and the module it loads can make calls of their own.
+- **Tests.** `test/toolkit/probe.test.ts` puts stub shells on the PATH (sh scripts that record their arguments
+  and environment), so no PowerShell starts: the order, the call, the environment, found, absent, blocked and
+  `--offline`. Where `pwsh` is installed, it also runs the real script against a stand-in module, with a prefix
+  no ToolKit uses and a fresh `HOME`, so the machine's own ToolKit is never loaded. `test/cli/cards.test.ts`
+  runs every `cards` with a PATH of its own, so no test looks for the machine's ToolKit. The stubs are POSIX
+  only; Windows runs come with filing.
 
 ## Hostile pages (`src/context.ts`)
 
-Every page is assumed to be written by someone who wants the tool to misbehave (the spec's 8A.1). The browser
+Every page is assumed to be written by someone who wants the tool to misbehave. The browser
 context's defences are all set in `src/context.ts`, so they can be read together: `CONTEXT_OPTIONS` (the
 options the context is made with), `LIMITS` (the caps), `ALLOWED_SCHEMES`, and `armContext()`, which watches
 the context before any page opens. `src/run-scan.ts` applies them to the one page it loads. Each defence has a
@@ -1001,18 +1268,18 @@ fixture in the real Chrome, from `127.0.0.1`, with every request off the fixture
 | Redirects to a cap | the main frame's redirects are counted from its `request` events; past 10 the page is closed, which stops the chain, and reads *not scanned*. The address asked for (`requestedUrl`), where it ended (`url`) and the count (`redirects`) are recorded; a redirect to another origin is scanned there, and the report says it is another origin | redirects the test's fixture server makes | *redirects are followed to a cap* |
 | The time limit | 60 seconds a page, from the first request to the end of axe-core. The answer is waited for first (30 seconds; no answer is a refusal), then the load and axe-core within what is left. Past it, *not scanned* | `busy-load.html`, `busy-after-load.html` | *the time, element and size caps* |
 | The element and excerpt caps | at most 500 elements per finding, the rest counted in `elementsCut`; each element's quoted HTML cut at 160 characters in `scan.json` as well as in the report | `many-elements.html` | *the time, element and size caps* |
-| The size cap | `scan.json` at most 50 MB. Over it, every walk is cut to its first N stops (N the most that fits, at least one; the rest counted in `stopsCut`), then elements are dropped, least severe first and never a finding's last one, and counted; if that is not enough, *not scanned* | `many-elements.html`, with the limit lowered | *the time, element and size caps* |
+| The size cap | `scan.json` at most 50 MB. Over it, every walk is cut to its first N stops (N the most that fits, at least one; the rest counted in `stopsCut`), then, on a `check`, the fixed elements under findings still open (counted in `fixedCut`), then elements are dropped, least severe first and never a finding's last one, and counted; if that is not enough, *not scanned*, with the comparison's counts at 0 | `many-elements.html`, with the limit lowered | *the time, element and size caps* |
 | Private networks | when the address scanned is public, every request to a loopback, link-local, private or unspecified address is aborted before it leaves the browser and noted under `stopped` as `private-network`; a page whose own frame goes to one reads *not scanned*. `--allow-private` turns it off, and a target that is itself loopback or private is never limited. See *The private-network rule (V12)* below | `private-network.html`, and redirects the test's fixture server makes | *a public page cannot reach private addresses* |
 | `--same-origin` | every request to an origin other than the address scanned (scheme, host and port) is aborted and noted under `stopped` as `other-origin`; a page whose own frame goes to one reads *not scanned*. The report says so, and that some of the page's content may be missing. It is the private-network rule's mechanism, below, asked a second question: there is one interception layer, `networkRule()` in `src/context.ts` | `private-network.html`, and redirects the test's fixture server makes | `test/browser/network-flags.test.ts`, *--same-origin* |
-| `--offline` | the target must be loopback (`127.0.0.0/8`, `::1`, `localhost`, `*.localhost`), or the run is refused; every request to an address that is not loopback is aborted and noted as `offline`, a page whose own frame goes to one reads *not scanned*, and no browser is downloaded. Nothing else of A11y Genie's own leaves the machine either, so there is nothing more to switch off (no ToolKit probe exists yet; spec 8) | `private-network.html`, and redirects the test's fixture server makes | `network-flags.test.ts`, *--offline* |
+| `--offline` | the target must be loopback (`127.0.0.0/8`, `::1`, `localhost`, `*.localhost`), or the run is refused; every request to an address that is not loopback is aborted and noted as `offline`, a page whose own frame goes to one reads *not scanned*, and no browser is downloaded. The browser is launched with switches that keep what it starts on its own on the machine too (*--offline at the launch*, below) | `private-network.html`, and redirects the test's fixture server makes | `network-flags.test.ts`, *--offline* |
 | Page text printed without its escapes | `printable()` (`src/printable.ts`) strips every terminal escape sequence whole (CSI, OSC with OSC 8 links and window titles, DCS, APC and the rest, in their 7-bit and 8-bit forms) and every control character but newline and tab (carriage return, DEL, C1 and the bidi overrides and isolates included) from every line the command prints and from all of `report.md` and `report.html`, which also escapes it for HTML (`src/html-escape.ts`). `scan.json` keeps the page's text exactly, as data, and writes the controls `JSON.stringify` leaves raw (DEL, C1, bidi) as `\u` escapes, so `--json` on a terminal carries none either | `escapes.html` | *page text is printed without its escapes*; `test/cli/scan.test.ts` checks the real terminal output |
 
 What was stopped is recorded per page in `scan.json` (`pages[].stopped`: the kind, a count, and the first five,
 cut at 160 characters) and listed in `report.md` under *What the page tried, and was stopped*, quoted as data.
 The command line prints only the counts, never the page's own words.
 
-**The caps.** The spec gives the time limit (60 s, per state, which `--timeout` will set in M3), 500 elements
-a finding, 160 characters an excerpt, and 50 MB for `scan.json`. It gives no redirect cap: Chrome's own is 20,
+**The caps.** The time limit is 60 s per state, which `--timeout` sets; then 500 elements
+a finding, 160 characters an excerpt, and 50 MB for `scan.json`. There was no redirect cap to follow: Chrome's own is 20,
 and A11y Genie stops at 10. Five examples are kept of each kind of thing stopped. `scan.json` records the caps
 the run used under `limits`.
 
@@ -1034,7 +1301,7 @@ the run used under `limits`.
 
 A hostile public page could use the browser to reach services on the person's own machine or network: a
 router's admin page, a dev server, a cloud metadata address. So when the address scanned is public, every
-request the page makes to one of these is aborted (spec 8A.1):
+request the page makes to one of these is aborted:
 
 | Kind | Ranges |
 | --- | --- |
@@ -1043,16 +1310,27 @@ request the page makes to one of these is aborted (spec 8A.1):
 | link-local | `169.254.0.0/16`, `fe80::/10` |
 | unspecified | `0.0.0.0/8`, `::` |
 | IPv4-mapped IPv6 | `::ffff:0:0/96`, judged by the IPv4 address inside it |
+| NAT64, well-known prefix | `64:ff9b::/96` (RFC 6052), judged by the IPv4 address in its last 32 bits, as `::ffff:0:0/96` is |
+| IPv4-translated, IPv4-compatible | `::ffff:0:0:0/96` (RFC 2765) and the deprecated `::/96` beyond `::` and `::1` (RFC 4291), judged by the IPv4 address in their last 32 bits |
+| NAT64, local-use prefix | `64:ff9b:1::/48` (RFC 8215), read as private: the IPv4 address's place depends on the network's prefix length, so it cannot be judged |
 
 `src/private-address.ts` holds the classifier, and `test/unit/private-address.test.ts` its edges. It reads the
 host in the form the browser's URL parser gives it, so `http://0x7f.1/`, `http://2130706433/` and
 `http://[::ffff:127.0.0.1]/` read as the loopback addresses they are. Anything else reads public, `100.64.0.0/10`
-(shared address space) among them, since the spec does not list it. The rule reads the host as written and
+(shared address space) among them, since it is not a private range. So are 6to4 (`2002::/16`) and Teredo
+(`2001::/32`): the IPv4 address inside them is a relay's or a tunnel end's, reached across the internet, not the
+service a page could reach on the person's network.
+
+Chromium does not refuse the embedded forms. Checked with playwright-core 1.65.1 and Playwright's Chromium on
+macOS, against a server on `127.0.0.1`: `http://[::ffff:7f00:1]:<port>/` reached it, while `[::ffff:0:7f00:1]`,
+`[::7f00:1]` (which the URL parser writes for `[::127.0.0.1]`), `[64:ff9b::7f00:1]` and `[2002:7f00:1::1]` were
+sent out as IPv6 and timed out, because that network has no translator. On a network that has one, they arrive,
+so each is judged by the IPv4 address inside. The rule reads the host as written and
 never looks a name up, so a public name that resolves to a private address is not caught (gap G7; see
 `SECURITY.md`). A target that is itself loopback or private (the usual dev server) is not limited at all, and
 `--allow-private` turns the rule off.
 
-**V12: what passes through Playwright's routes.** Checked with playwright-core 1.65.1 and Chrome 158 on macOS,
+**V12: what goes through Playwright's routes.** Checked with playwright-core 1.65.1 and Chrome 158 on macOS,
 against loopback servers; the two *not*s below are pinned by the test *V12, at playwright-core 1.65.1* in
 `hostile.test.ts`, so an upgrade that changes them fails it:
 
@@ -1093,6 +1371,28 @@ that redirects, and the page moving itself or being redirected there. Each layer
 hand, to see its tests fail: without `FetchGuard` every redirect-hop test fails, and without its auto-attach the
 frame on another site's does.
 
+**--offline at the launch.** The rules above see only what the page asks for. Under `--offline` the browser is
+also launched with three switches (`offlineSwitches()` in `src/browser.ts`), so that what it starts on its own,
+and what the page opens around the interception points, stays on the machine:
+
+- `--proxy-server=http://127.0.0.1:9`: every connection goes to a proxy on a port nothing answers on, so it
+  fails. Chrome never sends a connection to this machine through a proxy, so the page itself still loads.
+  (Playwright's own `proxy` launch option is not used: it sends loopback through the proxy as well.)
+- `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`: WebRTC may not send UDP the proxy cannot carry,
+  which is all of it.
+- `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.*, EXCLUDE [::1]`:
+  no name is looked up but `localhost` and `*.localhost`, so no DNS query leaves the machine, a prefetch's
+  included. The loopback addresses are kept as they are (without the last two, the rule turned `127.0.0.1` itself
+  into "not found").
+
+`test/browser/offline-launch.test.ts` holds what they do, with a recording proxy on 127.0.0.1 in place of the dead
+one: the page still loads by `127.0.0.1`, `localhost` and `app.localhost`; a page's fetch off the machine, a
+dedicated worker's WebSocket and a shared worker's fetch all go to the proxy; and WebRTC gathers no candidate and
+sends no packet, even to a STUN server on 127.0.0.1 (without the switches it sent five). Checked on Playwright's
+headless shell; the branded Chrome reads the same command-line switches, but the gstatic.com request above was not
+measured again under them here. `--same-origin` cannot use the proxy, since other origins on the internet are
+allowed, so the gaps below stay open for it.
+
 **What it does not hold.** These are not caught, and `SECURITY.md` lists them:
 
 - **A dedicated worker's WebSocket.** Neither `routeWebSocket()`, nor the `Fetch` domain, nor
@@ -1103,6 +1403,14 @@ frame on another site's does.
   opens a socket of its own. Not checked. One check of `<link rel="preconnect">` to a private address opened no
   connection, which is not a proof.
 
+
+All of these hold for `--same-origin` as for the private-network rule: it uses the same three places. Under
+`--offline` the launch closes the WebSocket, the shared worker and WebRTC (*--offline at the launch*, above), and
+the rule never looks a name up at all.
+
 **What a scan does not defend against.** A page shares its document with axe-core, and can change what
-axe-core reads (gap G6 in the spec): a scan describes the page as the page presents itself, and is never a
-security boundary. `SECURITY.md` lists this and every other known gap.
+axe-core reads (gap G6 in [KNOWN-GAPS.md](KNOWN-GAPS.md)): a scan describes the page as the page presents itself, and is never a
+security boundary. `SECURITY.md` lists this and every other known gap. What a page can make up stays data: every text from axe-core's
+results is quoted and escaped in the report, and the one link the report draws, to the page about a rule, is
+built from the rule's id and the installed axe-core's version (`axeHelpUrl` in `src/map-axe.ts`), never taken from
+the result, which a page that replaces `window.axe` can fill in.
