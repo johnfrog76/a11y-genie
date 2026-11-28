@@ -99,7 +99,8 @@ function checkMessages(node: Record<string, unknown>): string {
       if (message !== "" && !messages.includes(message)) messages.push(message);
     }
   }
-  return messages.join(" ");
+  // One message to a line: axe-core's messages are sentences without a full stop, so run together they read as one.
+  return messages.join("\n");
 }
 
 /** The rules whose checks carry the colours (`colorPair` is on these only; docs/JSON.md). */

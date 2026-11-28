@@ -96,6 +96,22 @@ describe("mapping recorded axe-core results", () => {
       "Element's background color could not be determined due to a background gradient",
     );
   });
+
+  it("puts each of axe-core's messages on a line of its own, so they never run together", () => {
+    const results = JSON.parse(JSON.stringify(recorded("needs-review"))) as {
+      incomplete: { nodes: { any: { message: string }[] }[] }[];
+    };
+    const node = results.incomplete[0]!.nodes[0]!;
+    node.any = [
+      { ...node.any[0]!, message: "No valid skip link found" },
+      { ...node.any[0]!, message: "Page does not have a heading" },
+      { ...node.any[0]!, message: "Page does not have a landmark region" },
+    ];
+    const scan = mapAxeResults(results as never, "needs-review.html");
+    expect(scan.needsReview[0]?.elements[0]?.reason).toBe(
+      "No valid skip link found\nPage does not have a heading\nPage does not have a landmark region",
+    );
+  });
 });
 
 describe("no finding without a rule id", () => {
