@@ -72,7 +72,9 @@ describe.runIf(posix)("looking for ToolKit, with stub shells", () => {
       space: "widget",
       spaces: ["widget", "docs"],
     });
-    expect(toolkitLine(state)).toBe("ToolKit: found, tkNewPrompt in the Space 'widget'.");
+    expect(toolkitLine(state)).toBe(
+      "ToolKit: found, tkNewPrompt in the Space 'widget'. Add --toolkit to file these cards there.",
+    );
   });
 
   it("is absent when the verb does not resolve", () => {
@@ -106,6 +108,21 @@ describe.runIf(posix)("looking for ToolKit, with stub shells", () => {
     const stub = stubShells({ pwsh: { policy: "Restricted" } });
     expect(probeToolkit({ env: { PATH: stub.dir } })).toMatchObject({ state: "absent" });
     expect(stub.calls("pwsh")).toHaveLength(1);
+  });
+});
+
+describe("the ToolKit line", () => {
+  it("names ToolKit's own Space when it gives none, and points to --toolkit", () => {
+    const state = {
+      state: "found",
+      shell: { name: "pwsh", path: "/x/pwsh" },
+      prefix: "tk",
+      space: null,
+      spaces: null,
+    } as const;
+    expect(toolkitLine(state)).toBe(
+      "ToolKit: found, tkNewPrompt in its active Space. Add --toolkit to file these cards there.",
+    );
   });
 });
 

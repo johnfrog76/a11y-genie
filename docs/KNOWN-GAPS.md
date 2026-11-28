@@ -7,8 +7,8 @@ has chosen to keep for now).
 
 | Gap | In short | Status |
 | --- | --- | --- |
-| [G1](#g1-a-card-cannot-be-added-to-later) | A card, once filed, cannot be added to | Open, and the card hand-off is not built yet |
-| [G2](#g2-the-card-system-gives-no-machine-readable-reply) | The card system gives no machine-readable reply | Accepted, and the hand-off is not built yet |
+| [G1](#g1-a-card-cannot-be-added-to-later) | A card, once filed, cannot be added to | Open |
+| [G2](#g2-the-card-system-gives-no-machine-readable-reply) | The card system gives no machine-readable reply | Accepted |
 | [G3](#g3-a-click-handler-set-at-the-root-is-not-seen) | A click handler set at the root is not seen | Accepted |
 | [G4](#g4-chromium-family-browsers-only) | Chromium-family browsers only | Accepted |
 | [G5](#g5-states-are-given-by-hand) | States are given by hand | Accepted |
@@ -21,12 +21,11 @@ Gaps G6 and G7 are security limits. [SECURITY.md](../SECURITY.md) lists them too
 
 ## G1: a card cannot be added to later
 
-**Status: open. The hand-off is not built yet.**
+**Status: open.**
 
-`a11y-genie cards` writes one card per finding as a Markdown file in the scan folder, and a person or an agent
-files it. The hand-off that files the cards in a team's work tracker is planned, not built. When it exists, a card
-that has been filed will not be updated by a later scan: the tracker it hands cards to can make a
-card, and nothing in it adds to one already filed. So the answers to the questions of a manual checklist, and a
+`a11y-genie cards --toolkit` files one card per finding in ToolKit, through ToolKit's own `NewPrompt`. A card that
+has been filed is not updated by a later scan: `NewPrompt` makes a card, and nothing in ToolKit adds to one already
+filed. So the answers to the questions of a manual checklist, and a
 rescan's *fixed*, will not reach a card that is already there.
 
 What you can do today: nothing is lost. `a11y-genie check --baseline <scan>` already says which findings are
@@ -35,12 +34,12 @@ new, still open and fixed since an earlier scan, from the files of the scans the
 
 ## G2: the card system gives no machine-readable reply
 
-**Status: accepted. The hand-off is not built yet.**
+**Status: accepted.**
 
-When cards are made, the card system answers with lines of text a person reads, not with a structured reply. So
-A11y Genie will have to read the new card's id from those success lines, and it will fail to find one if the
-wording changes. This is accepted, as it is for other tools that hand work to the same system.
-Nothing reads them today, because there is no hand-off yet.
+When a card is filed, ToolKit answers with lines of text a person reads, not with a structured reply. So A11y Genie
+reads the new card's id from its success line (`[+] Created ... -- Bug K7M2, offline.`), and when the wording
+changes it cannot find one: the card is still filed, and `filed.json` records its id as `unknown`. This is accepted,
+as it is for other tools that hand work to the same system.
 
 ## G3: a click handler set at the root is not seen
 
@@ -121,8 +120,6 @@ These are planned and not built yet. Each one comes off this list in the same ch
 - **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
-- **The hand-off to a team's tracker.** Filing the cards `a11y-genie cards` writes in a work tracker for you, not
-  only writing them as files.
 - **The checklist and ignores.** A guided checklist of the questions a scan cannot answer, asked page by page
   with your answers kept on the scan; and a way to set a finding aside with a reason, which every report still
   shows.

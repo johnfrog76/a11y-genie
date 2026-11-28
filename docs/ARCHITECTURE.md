@@ -1218,7 +1218,7 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
 ## Looking for ToolKit (`toolkit/handoff.ps1`, `src/toolkit-probe.ts`, `src/toolkit-line.ts`)
 
 After `cards` has written its cards, it looks for ToolKit, by asking and never by guessing, and ends with one line
-saying what it found. Nothing is filed in ToolKit yet; filing, and the flags that go with it, come later.
+saying what it found. With `--toolkit` it files them too (*Filing in ToolKit*, below).
 
 - **Only `cards` looks.** `scan` and `check` start no PowerShell: a probe starts a process the person did not ask
   for (about half a second for `pwsh` 7 on macOS with no ToolKit, measured 2026-11-28; longer when ToolKit's
@@ -1241,12 +1241,55 @@ saying what it found. Nothing is filed in ToolKit yet; filing, and the flags tha
   `-File`, which reads the same as no ToolKit. So when the probe gives no answer there, the shell is asked
   `Get-ExecutionPolicy`, a fixed command, and the line names the policy. A11y Genie never changes it.
 - **`--offline`** starts no shell, since a shell and the module it loads can make calls of their own.
+- **No answer.** A shell that times out, cannot start, or is stopped by a signal gives a reason of its own
+  (`pwsh gave no answer in 60 s`, `pwsh could not be started (EACCES)`, `pwsh was stopped (SIGKILL)`), never
+  "does not resolve".
 - **Tests.** `test/toolkit/probe.test.ts` puts stub shells on the PATH (sh scripts that record their arguments
   and environment), so no PowerShell starts: the order, the call, the environment, found, absent, blocked and
   `--offline`. Where `pwsh` is installed, it also runs the real script against a stand-in module, with a prefix
   no ToolKit uses and a fresh `HOME`, so the machine's own ToolKit is never loaded. `test/cli/cards.test.ts`
   runs every `cards` with a PATH of its own, so no test looks for the machine's ToolKit. The stubs are POSIX
-  only; Windows runs come with filing.
+  only; a Windows job for both shells is the next change.
+
+## Filing in ToolKit (`src/toolkit-file.ts`, `src/filed-ledger.ts`, `src/cards-command.ts`)
+
+`cards --toolkit` files each card in ToolKit as well as writing it, worst first, one `<prefix>NewPrompt` per
+finding. A11y Genie never writes a card file in ToolKit's hub: ToolKit does.
+
+- **Everything that can refuse is asked first**, before a card file is written: the flags (`--yes`, `--refile`,
+  `--toolkit-prefix` and `--toolkit-space` go with `--toolkit`; `--toolkit` does not go with `--offline`), the
+  probe (ToolKit found, not blocked), the Space, `filed.json`, and a terminal to ask on. So a refusal writes
+  nothing, as every refusal does.
+- **The Space.** `--toolkit-space` reaches ToolKit as `P20_ACTIVE_SPACE` in the child shell only. ToolKit must
+  report it as the Space it files in and declare it: a Space ToolKit does not declare falls back to another one
+  inside ToolKit, with no error, so both are checked. Without the flag, the Space ToolKit says it files in is
+  used, and a ToolKit that names none is refused.
+- **The call.** `<shell> -NoProfile -NonInteractive -File handoff.ps1 -Prefix tk -Title:<title> -Type:<Bug|Task>
+  -Description:<body>`. Each value is bound to its parameter as one token, so a title that is itself `-Probe`,
+  `--` or `-x: y` is never read as a parameter; quotes, `;`, `$()` and newlines arrive as written, since no shell
+  parses any of it. The title is cleaned to one line and the body by `printable`, as the card file is.
+- **ToolKit's answer.** `handoff.ps1` reads ToolKit's refusal contract: 0 filed, 2 a stated refusal (its `Error:`
+  line is kept as the sentence), anything else a failure. The card's id comes from ToolKit's success line,
+  `[+] Created ... -- Bug K7M2, offline.`, with a tolerant pattern; a line it cannot read leaves the id `unknown`
+  and the card filed (gap G2).
+- **The question.** `File 4 cards in ToolKit, in the Space 'widget'? [y/N]`, on stderr, read from stdin, asked
+  only when there is a card to file and both are a terminal. Anything but `y` or `yes` files nothing. `--yes`
+  skips it; with no terminal and no `--yes`, the run is refused, so an agent learns to pass `--yes`.
+- **The ledger.** `filed.json`, in the site's folder beside its scan folders: `{ "kind": "a11y-genie-filed",
+  "version": 1, "filed": [{ "id", "card", "space", "scan", "date" }] }`. A finding already on it for the same
+  Space is not filed again, and the run says so (`Already filed: <title>, as Bug K7M2 on 2026-11-19; --refile
+  to file it again.`); the same finding in another Space is filed. It is read as untrusted input (5 MB at most,
+  JSON only, every field checked) and written whole after each card, by renaming a new file over it, so a run
+  stopped part-way never loses a card already filed.
+- **A refusal part-way.** ToolKit's first refusal stops the batch. After one or more cards were filed, the run
+  exits 4 (`PartialStop` in `src/refusal.ts`), and running the same command again files the rest. On the first
+  card, nothing was filed, and it exits 2. A failure exits 3. In every case the cards filed stay on the ledger.
+- **Not in `scan.json`.** The design gave `scan.json` a `toolkit` field; `cards` never rewrites a scan's record,
+  so what was filed is in `filed.json` only.
+- **Tests.** `test/toolkit/filing.test.ts`, with stub shells that answer each filing as told: the exact
+  arguments of each call, the ledger, `--refile`, the Space as part of the key, exit 4, exit 2, exit 3, an
+  unreadable line, every refusal with nothing written, and the question (yes, no, nothing to ask, no terminal),
+  asked in the run through `cardsCommand`'s `Asker`.
 
 ## Hostile pages (`src/context.ts`)
 

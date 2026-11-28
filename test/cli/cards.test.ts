@@ -128,7 +128,7 @@ describe("a11y-genie cards <scan>", () => {
 
   it("refuses a second argument and an unknown flag", () => {
     expectRefusal(run(["a", "b"]), /^Error: cards takes one scan folder, and got more: "b"$/);
-    expectRefusal(run(["--toolkit"]), /^Error: Unknown option '--toolkit'/);
+    expectRefusal(run(["--nope"]), /^Error: Unknown option '--nope'/);
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
@@ -157,7 +157,9 @@ describe.runIf(process.platform !== "win32")("a11y-genie cards, and the ToolKit 
     const stub = stubShells({ pwsh: { found: '{"prefix":"tk","space":"widget","spaces":["widget"]}' } });
     const r = run([scanFolder("impact-mix")], fresh(), stub.dir);
     expect(r.status).toBe(0);
-    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe("ToolKit: found, tkNewPrompt in the Space 'widget'.");
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe(
+      "ToolKit: found, tkNewPrompt in the Space 'widget'. Add --toolkit to file these cards there.",
+    );
     expect(stub.calls("pwsh")).toHaveLength(1);
   });
 

@@ -34,6 +34,7 @@ Usage:
                   [--max-tabs <n>] [--storage-state <file>] [--commit <sha>]
   a11y-genie check --baseline <scan> [<url>] [scan's flags]
   a11y-genie cards [<scan>] [--offline]
+  a11y-genie cards [<scan>] --toolkit [--yes] [--refile] [--toolkit-prefix <p>] [--toolkit-space <s>]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -74,6 +75,12 @@ Flags:
                      look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
+  --toolkit          cards only: also file each card in ToolKit, through its own NewPrompt, worst first.
+                     It asks once before filing, and files nothing already filed in that Space
+  --yes              cards --toolkit: file without asking (needed when there is no terminal)
+  --refile           cards --toolkit: file again the cards already filed in that Space
+  --toolkit-prefix   cards --toolkit: ToolKit's command prefix; default tk
+  --toolkit-space    cards --toolkit: the Space to file in; default the one ToolKit files in
 
 With no Chrome, and no --browser-channel, A11y Genie says so and downloads Playwright's Chromium once.
 
@@ -107,8 +114,10 @@ Commands:
              elements, quoted from the page, in a body of at most 3,500 characters that ends with the line
              a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it, the latest scan
              of the only site in the scans folder. Then it looks for ToolKit, by asking PowerShell, and its
-             last line says what it found. It needs no browser and no network. Exit 0. Exit 2: a refusal,
-             and nothing is written.
+             last line says what it found. With --toolkit, it files each card in ToolKit too, and
+             filed.json, beside the scan folders, remembers each one. It needs no browser and no network.
+             Exit 0. Exit 2: a refusal, and nothing is written or filed. Exit 4: ToolKit refused a card
+             after others were filed.
 
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;
