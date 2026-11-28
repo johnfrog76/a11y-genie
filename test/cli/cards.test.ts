@@ -16,6 +16,7 @@ import { SITES_NAMED } from "../../src/baseline.js";
 import { cardsOf } from "../../src/cards.js";
 import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
 import { builtCli } from "../helpers/built-cli.js";
+import { stubShells } from "../helpers/stub-shell.js";
 import { GOLDEN_DIR, readGolden, readGoldenRecord } from "../helpers/goldens.js";
 
 // Runs the built command (npm test builds first), as a person would. `cards` needs no browser or network: it reads a
@@ -45,13 +46,17 @@ function scanFolder(
   return folder;
 }
 
+/** A PATH with no PowerShell on it, so no run looks for the machine's own ToolKit. */
+const NO_SHELLS = fresh();
+
 function run(
   args: string[],
   scans: string = fresh(),
+  path: string = NO_SHELLS,
 ): { status: number | null; stdout: string; stderr: string } {
   const r = spawnSync(process.execPath, [cli, "cards", ...args], {
     encoding: "utf8",
-    env: { ...process.env, [SCANS_DIR_ENV]: scans },
+    env: { ...process.env, [SCANS_DIR_ENV]: scans, PATH: path },
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
@@ -81,7 +86,8 @@ describe("a11y-genie cards <scan>", () => {
     }
     const lines = r.stdout.trimEnd().split("\n");
     expect(lines[0]).toBe(`Wrote 4 cards in ${join(folder, "cards")}, worst first:`);
-    expect(lines.slice(1)).toEqual(cards.map((c) => `${c.type}: ${c.title} (${c.file})`));
+    expect(lines.slice(1, -1)).toEqual(cards.map((c) => `${c.type}: ${c.title} (${c.file})`));
+    expect(lines.at(-1)).toMatch(/^ToolKit: /);
   });
 
   it("takes the scan.json itself, and writes the same cards again on a second run", () => {
@@ -138,6 +144,52 @@ describe("a11y-genie cards <scan>", () => {
       expect(existsSync(join(folder, "cards"))).toBe(false);
     },
   );
+});
+
+describe.runIf(process.platform !== "win32")("a11y-genie cards, and the ToolKit line", () => {
+  it("ends with the ToolKit line once the cards are written", () => {
+    const r = run([scanFolder("impact-mix")]);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe("ToolKit: not found (no PowerShell on the PATH).");
+  });
+
+  it("says what the probe found", () => {
+    const stub = stubShells({ pwsh: { found: '{"prefix":"tk","space":"widget","spaces":["widget"]}' } });
+    const r = run([scanFolder("impact-mix")], fresh(), stub.dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe("ToolKit: found, tkNewPrompt in the Space 'widget'.");
+    expect(stub.calls("pwsh")).toHaveLength(1);
+  });
+
+  it("prints a Space's name as one line, with no escapes", () => {
+    const stub = stubShells({ pwsh: { found: JSON.stringify({ space: "a\u001b[31mb\nc" }) } });
+    const r = run([scanFolder("impact-mix")], fresh(), stub.dir);
+    const last = r.stdout.trimEnd().split("\n").at(-1) ?? "";
+    expect(last).toMatch(/^ToolKit: found, tkNewPrompt in the Space 'a/);
+    expect(last).not.toContain("\u001b");
+  });
+
+  it("does not look under --offline", () => {
+    const stub = stubShells({ pwsh: { absent: true } });
+    const r = run([scanFolder("impact-mix"), "--offline"], fresh(), stub.dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe("ToolKit: not looked for under --offline.");
+    expect(stub.calls("pwsh")).toHaveLength(0);
+  });
+
+  it("does not look when there is no card to write", () => {
+    const stub = stubShells({ pwsh: { absent: true } });
+    const r = run([scanFolder("clean")], fresh(), stub.dir);
+    expect(r.status).toBe(0);
+    expect(r.stdout).not.toMatch(/ToolKit/);
+    expect(stub.calls("pwsh")).toHaveLength(0);
+  });
+
+  it("does not look when the run is refused", () => {
+    const stub = stubShells({ pwsh: { absent: true } });
+    expect(run(["a", "b"], fresh(), stub.dir).status).toBe(2);
+    expect(stub.calls("pwsh")).toHaveLength(0);
+  });
 });
 
 describe("a11y-genie cards, with no <scan>", () => {

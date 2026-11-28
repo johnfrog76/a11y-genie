@@ -1206,6 +1206,39 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   browser. The never-claim test reads every golden card, and every card made from a golden record, in its strict
   mode.
 
+## Looking for ToolKit (`toolkit/handoff.ps1`, `src/toolkit-probe.ts`, `src/toolkit-line.ts`)
+
+After `cards` has written its cards, it looks for ToolKit, by asking and never by guessing, and ends with one line
+saying what it found. Nothing is filed in ToolKit yet; filing, and the flags that go with it, come later.
+
+- **Only `cards` looks.** `scan` and `check` start no PowerShell: a probe starts a process the person did not ask
+  for (about half a second for `pwsh` 7 on macOS with no ToolKit, measured 2026-11-28; longer when ToolKit's
+  module loads), and nothing in a scan needs ToolKit. So `scan.json` has no `toolkit` field yet. A run that is
+  refused, or a scan with no open findings, writes no card and does not look either.
+- **The order.** `pwsh` on the PATH, else `powershell` (`.exe` on Windows; the PATH variable is read in any letter
+  case there). A file that is not executable is passed over.
+- **The call.** `<shell> -NoProfile -NonInteractive -File <package>/toolkit/handoff.ps1 -Probe -Prefix tk`, each
+  value its own argument with no shell parsing any of it, run in the package's own folder, not the person's,
+  with a 60 s limit. `POWERSHELL_TELEMETRY_OPTOUT=1` and `POWERSHELL_UPDATECHECK=Off` are set over the person's
+  own values, in any letter case, so PowerShell makes no call of its own.
+- **The script.** `handoff.ps1` is Windows PowerShell 5.1-clean. It checks the prefix is letters and digits, asks
+  `Get-Command <prefix>NewPrompt` (which loads ToolKit's module), and prints one line,
+  `A11Y-GENIE-PROBE {"prefix":...,"space":...,"spaces":[...]}`, from the settings ToolKit's own code reads
+  (`$global:P20Config`), or exits 3 when the verb is not there. It never reads ToolKit's files.
+- **The answer is data.** The line is parsed as JSON only. A prefix that is not letters and digits is not kept;
+  a name is cut at 80 characters and the list at 50 Spaces; what does not read is null. The line is printed
+  through `printableLine`, so a Space's name cannot carry an escape or a second line.
+- **Blocked.** On Windows, an execution policy of `Restricted` or `AllSigned` refuses an unsigned script with
+  `-File`, which reads the same as no ToolKit. So when the probe gives no answer there, the shell is asked
+  `Get-ExecutionPolicy`, a fixed command, and the line names the policy. A11y Genie never changes it.
+- **`--offline`** starts no shell, since a shell and the module it loads can make calls of their own.
+- **Tests.** `test/toolkit/probe.test.ts` puts stub shells on the PATH (sh scripts that record their arguments
+  and environment), so no PowerShell starts: the order, the call, the environment, found, absent, blocked and
+  `--offline`. Where `pwsh` is installed, it also runs the real script against a stand-in module, with a prefix
+  no ToolKit uses and a fresh `HOME`, so the machine's own ToolKit is never loaded. `test/cli/cards.test.ts`
+  runs every `cards` with a PATH of its own, so no test looks for the machine's ToolKit. The stubs are POSIX
+  only; Windows runs come with filing.
+
 ## Hostile pages (`src/context.ts`)
 
 Every page is assumed to be written by someone who wants the tool to misbehave. The browser

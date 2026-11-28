@@ -7,6 +7,9 @@
  * one site. The `scan.json` is a file this run did not write, so it is read as `check --baseline` reads one
  * (src/baseline.ts): held to its size limit, parsed as JSON only and checked against the schema before a field is
  * read. Exit 0 on success, 2 on a refusal, with nothing written.
+ *
+ * Once the cards are written, it looks for ToolKit (src/toolkit-probe.ts) and ends with one line saying what it
+ * found. `--offline` skips the look. A scan with no open findings writes no card and does not look.
  */
 
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
@@ -17,12 +20,14 @@ import { printable, printableLine } from "./printable.js";
 import { Refusal } from "./refusal.js";
 import { parseFlags } from "./scan-command.js";
 import { defaultScansDir } from "./scans-folder.js";
+import { toolkitLine } from "./toolkit-line.js";
+import { probeToolkit } from "./toolkit-probe.js";
 
 /** Codes that mean the folder cannot be written here, so the run refuses instead of failing. */
 const UNWRITABLE = ["EACCES", "EPERM", "ENOENT", "ENOTDIR", "EROFS", "ENOSPC", "EEXIST", "EISDIR"];
 
 export function cardsCommand(args: string[], helpHint: string): void {
-  const { positionals } = parseFlags(args, {}, helpHint);
+  const { values, positionals } = parseFlags(args, { offline: { type: "boolean" } }, helpHint);
   if (positionals.length > 1) {
     throw new Refusal(
       `cards takes one scan folder, and got more: ${JSON.stringify(positionals[1]?.slice(0, 80))}`,
@@ -60,4 +65,8 @@ export function cardsCommand(args: string[], helpHint: string): void {
     printable(`Wrote ${cards.length} ${cards.length === 1 ? "card" : "cards"} in ${dir}, worst first:`),
   );
   for (const card of cards) console.log(printableLine(`${card.type}: ${card.title} (${card.file})`));
+  // The probe's values are ToolKit's, not ours: printed as one line, with no escapes.
+  console.log(
+    printableLine(toolkitLine(probeToolkit({ env: process.env, offline: values.offline === true }))),
+  );
 }

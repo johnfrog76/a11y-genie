@@ -13,12 +13,12 @@ const doc = readFileSync(new URL("../../docs/CLI.md", import.meta.url), "utf8");
 /** The flags `rules` takes. Its parser is inline in `rulesCommand`, so the first test holds this list to it. */
 const RULES_FLAGS = ["tags", "json"];
 
-/** Every command that works today, with the flags its parser accepts. `cards` and `prompt` take none. */
+/** Every command that works today, with the flags its parser accepts. `prompt` takes none. */
 const COMMANDS: Record<string, string[]> = {
   scan: Object.keys(SCAN_FLAGS),
   check: Object.keys(CHECK_FLAGS),
   narrate: Object.keys(NARRATE_FLAGS),
-  cards: [],
+  cards: ["offline"],
   rules: RULES_FLAGS,
   prompt: [],
 };

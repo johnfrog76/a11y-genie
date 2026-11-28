@@ -33,7 +33,7 @@ Usage:
                   [--fail-on <impact>] [--same-origin] [--offline] [--timeout <seconds>]
                   [--max-tabs <n>] [--storage-state <file>] [--commit <sha>]
   a11y-genie check --baseline <scan> [<url>] [scan's flags]
-  a11y-genie cards [<scan>]
+  a11y-genie cards [<scan>] [--offline]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -68,7 +68,8 @@ Flags:
   --same-origin      abort every request to an origin other than the page's own, and say so in the report
                      (some of the page's content may then be missing)
   --offline          only a page on this machine (127.0.0.1, ::1, localhost) can be scanned; every request
-                     off this machine is aborted and noted; no browser is downloaded
+                     off this machine is aborted and noted; no browser is downloaded. For cards: do not
+                     look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
 
@@ -103,8 +104,9 @@ Commands:
              card has a title, a type (Bug for a violation, Task for advice), the rule, the fix and the
              elements, quoted from the page, in a body of at most 3,500 characters that ends with the line
              a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it, the latest scan
-             of the only site in the scans folder. It needs no browser and no network. Exit 0. Exit 2: a
-             refusal, and nothing is written.
+             of the only site in the scans folder. Then it looks for ToolKit, by asking PowerShell, and its
+             last line says what it found. It needs no browser and no network. Exit 0. Exit 2: a refusal,
+             and nothing is written.
 
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;

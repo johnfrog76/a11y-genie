@@ -105,7 +105,7 @@ advice), the rule, the fix and the elements, quoted from the page, and ends with
 `a11y-genie:<finding-id>`.
 
 ```sh
-a11y-genie cards [<scan>]
+a11y-genie cards [<scan>] [--offline]
 ```
 
 ```sh
@@ -114,8 +114,14 @@ a11y-genie cards
 ```
 
 `<scan>` is a scan folder, or the `scan.json` in it. Without it, `cards` reads the latest scan of the only site in
-the scans folder, and refuses when the folder holds scans of more than one site. It takes no flag, and needs no
-browser and no network. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)). The
+the scans folder, and refuses when the folder holds scans of more than one site. It needs no browser and no
+network.
+
+Once the cards are written, `cards` looks for ToolKit: it asks PowerShell (`pwsh`, else `powershell`) to run the
+package's `toolkit/handoff.ps1 -Probe`, and its last line says what that found, such as
+`ToolKit: found, tkNewPrompt in the Space 'widget'.` or `ToolKit: not found (no PowerShell on the PATH).`
+`--offline` does not look, and the line says so. A scan with no open findings writes no card and does not look.
+Nothing is filed in ToolKit yet. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)). The
 card's shape and its file name are in [ARCHITECTURE.md](ARCHITECTURE.md), *Cards*.
 
 ### `rules`
@@ -171,7 +177,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--tags` | a comma-separated list | none | Run exactly these axe-core tags, such as `wcag2a,wcag2aa,best-practice`. Without it, axe-core's default rule set runs. The landmark rules and `genie/no-landmarks` need `best-practice`. On `rules`, keep only the rules with one of these tags | scan, check, rules |
 | `--fail-on` | `critical`, `serious`, `moderate` or `minor` | `minor` | The lowest impact that makes the exit 1. Findings below it are still listed, and the exit is 0. Advice and *needs review* items never change the exit, and a page that could not be scanned always exits 1 | scan, check, narrate |
 | `--same-origin` | none | off | Abort every request to an origin other than the page's own, and say so in the report. Some of the page's content may then be missing. Not stopped: a WebSocket opened from a dedicated worker, a shared worker's requests, and WebRTC ([SECURITY.md](../SECURITY.md), *Known gaps*) | scan, check, narrate |
-| `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded | scan, check, narrate |
+| `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded. For `cards`, ToolKit is not looked for | scan, check, narrate, cards |
 | `--commit` | a sha, tag or branch name | `GITHUB_SHA` when it is set | The commit the scan is of, recorded in `scan.json`. Letters, digits, `.`, `_`, `/` and `-`, up to 100 | scan, check, narrate |
 
 Notes on the flags:
