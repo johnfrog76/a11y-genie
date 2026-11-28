@@ -59,9 +59,15 @@ and takes no argument, and so does `cards`, which writes the cards of a stored s
 the scan has no open finding and there is no card to write; 2 on a refusal, with no card written. A failure to write
 after the first card was written is not a refusal: it is exit 3.
 
-Not built yet, with a place waiting in `src/exit-codes.ts`:
+`cards --toolkit` files the cards in ToolKit too, and adds one exit:
 
-- **Exit 4**, a refusal after something was already written. Only a later command can reach it: the planned hand-off of the cards to a team's work tracker.
+- **Exit 4**, a refusal after something was already written: ToolKit refused a card after one or more were filed.
+  The cards filed before it stay filed and on `filed.json`; the same command run again files the rest. Its two
+  lines are a refusal's, `Error:` and `Hint:`.
+- When ToolKit refuses the first card, nothing was filed, and the exit is 2, though the card files were written:
+  the design's "something was written" is read as "something was filed".
+- When ToolKit fails (anything but a stated refusal: it exits 1, its shell times out or cannot start), the exit is 3,
+  and the cards filed before it stay on `filed.json`.
 
 `--version` wins anywhere on the line: `a11y-genie rules --version` and `a11y-genie scan <url> --version` print the
 version and exit 0, before the command reads its other arguments. (It is not only a top-level flag, so a
@@ -128,7 +134,18 @@ browser opens, too.
 | A `--baseline` of another `schema` major | `--baseline is a scan.json of schema 2, and this version of A11y Genie reads schema 1 (1.x).` | `scan again with this version, or run the version that wrote it.` |
 | A `--baseline` the schema does not hold, or that lists a finding id twice | `--baseline is not a scan.json A11y Genie wrote: <path> does not match schema/scan-1.json at .findings[0].impact.` (and `, and 2 more` when there are more); `... lists the finding <id> twice.` It names where, never the value the file held | the same hint |
 | An argument after `cards`'s first | `cards takes one scan folder, and got more: "b"` | `run a11y-genie --help to see what exists so far.` |
-| An unknown flag after `cards` (`--toolkit` too, until the ToolKit hand-off is built) | the words of Node's argument parser, such as `Unknown option '--toolkit'. ...` | the same hint |
+| An unknown flag after `cards` | the words of Node's argument parser, such as `Unknown option '--nope'. ...` | the same hint |
+| `--yes`, `--refile`, `--toolkit-prefix` or `--toolkit-space` without `--toolkit` | `--yes goes with --toolkit, which was not given.` | `add --toolkit to file the cards in ToolKit.` |
+| `--toolkit` with `--offline` | `--toolkit files the cards through ToolKit on this machine, and --offline starts no PowerShell.` | `drop one of the two.` |
+| A `--toolkit-prefix` that is not letters and digits, or longer than 16 | `--toolkit-prefix is ToolKit's command prefix, letters and digits only: "t k"` | `give the prefix ToolKit's commands start with, such as tk.` |
+| A `--toolkit-space` that is not a Space's name | `--toolkit-space is the name of one of ToolKit's Spaces: "../x"` | `give a Space's name: letters, digits, '.', '_' or '-', at most 64.` |
+| `--toolkit` with no ToolKit | `--toolkit needs ToolKit, and it was not found (no PowerShell on the PATH).` (or the probe's other reason) | `install ToolKit, or write the cards without --toolkit.` |
+| `--toolkit` on Windows under an execution policy that refuses the hand-off | `--toolkit needs ToolKit, and PowerShell's execution policy (Restricted) would not run A11y Genie's hand-off.` | `A11y Genie does not change the policy; whether to is yours to decide.` |
+| A `--toolkit-space` ToolKit does not declare, or a ToolKit that names no Space | `ToolKit does not confirm the Space 'nosuch': it declares widget, docs.` (or `ToolKit did not say which Space it files in.`) | `name a Space ToolKit declares with --toolkit-space.` (or `name one with --toolkit-space.`) |
+| A `filed.json` that is over 5 MB, not JSON, not a ledger A11y Genie wrote, or of another version | `filed.json is not JSON.` (and the like) | `move filed.json aside to start a new one, or run the version that wrote it.` |
+| `--toolkit` with no terminal to ask on, and no `--yes` | `--toolkit asks before it files, and there is no terminal to ask on.` | `add --yes to file without asking.` |
+| ToolKit refuses the first card (exit 2, the card files written) | `ToolKit refused the card "<title>": <ToolKit's sentence>` | `nothing was filed. The cards are written in <folder>/cards.` |
+| ToolKit refuses a later card (exit 4) | `ToolKit refused the card "<title>" after 2 cards were filed: <ToolKit's sentence>` | `the filed cards are on <site>/filed.json; run the same command again to file the rest.` |
 | `cards` with no `<scan>`, and no scan in the scans folder | `there is no scan in the scans folder for cards to read: <scans>` | `scan first: a11y-genie scan <url>. A scan written under --out is read by giving its folder: a11y-genie cards <scan>` |
 | `cards` with no `<scan>`, and scans of more than one site in the scans folder | `the scans folder holds scans of 2 sites, so cards cannot tell which one to read.` | `give the scan folder to read, such as a11y-genie cards "<scans>/http_127.0.0.1-4173/2026-11-19T20-14-03Z". The sites: http_127.0.0.1-4173, http_localhost-5173.` (three at most, then `, and 2 more`) |
 | A `cards` `<scan>` that is missing, unreadable, not JSON, over 50 MB, of another `schema` major, or not held by the schema | as for `--baseline`, naming `the scan`: `the scan cannot be read: <path> (ENOENT)`, `the scan is not a scan.json: <path> is not JSON.`, `the scan is not a scan.json A11y Genie wrote: ...` | as for `--baseline` |

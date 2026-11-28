@@ -459,6 +459,32 @@ read as the last scan, since its name is not a start time, and it is safe to del
 name is made from the finding's id (docs/ARCHITECTURE.md, *Cards*, has the card's shape and the name). A scan
 folder holds them only after `cards` has run on it; `scan` and `check` never write them.
 
+## `filed.json` (`src/filed-ledger.ts`)
+
+The cards `cards --toolkit` filed in ToolKit, in the site's folder beside its scan folders
+(`<scans>/<origin key>/filed.json`):
+
+```json
+{
+  "kind": "a11y-genie-filed",
+  "version": 1,
+  "filed": [
+    { "id": "axe/color-contrast@settings", "card": "Bug K7M2", "space": "widget", "scan": "2026-11-19T20-14-03Z", "date": "2026-11-19" }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The finding's id. With `space`, the key: a finding on the ledger for that Space is not filed again without `--refile`. |
+| `card` | ToolKit's card, `<Type> <id>`, read from its success line; `unknown` when the line did not say (gap G2). |
+| `space` | The Space it was filed in. |
+| `scan` | The scan folder's name, its start time. |
+| `date` | The day it was filed, `YYYY-MM-DD`, in UTC. |
+
+`--refile` adds a new entry and keeps the old one. A file of another `kind` or `version`, over 5 MB, or with a field
+that does not read, is a refusal; it is never overwritten.
+
 ## axe-core's results (V1)
 
 Checked on 2026-11-19 with axe-core 4.14.1, run by `@axe-core/playwright` 4.14.0 with its default rule set,
