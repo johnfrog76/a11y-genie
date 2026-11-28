@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { SITES_NAMED } from "../../src/baseline.js";
 import { cardsOf } from "../../src/cards.js";
 import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
 import { builtCli } from "../helpers/built-cli.js";
@@ -182,6 +183,19 @@ describe("a11y-genie cards, with no <scan>", () => {
     const old = scanFolder("contrast", oldRoot, "127.0.0.1-4173");
     expect(run([], oldRoot).status).toBe(0);
     expect(existsSync(join(old, "cards"))).toBe(true);
+  });
+
+  it(`names ${SITES_NAMED} sites in the hint, then counts the rest`, () => {
+    const root = fresh();
+    const sites = ["http_a-1", "http_b-2", "http_c-3", "http_d-4", "http_e-5"];
+    for (const site of sites) scanFolder("contrast", root, site);
+    const r = run([], root);
+    expectRefusal(
+      r,
+      /^Error: the scans folder holds scans of 5 sites, so cards cannot tell which one to read\.$/,
+    );
+    const named = sites.slice(0, SITES_NAMED).join(", ");
+    expect(r.stderr).toContain(`The sites: ${named}, and ${sites.length - SITES_NAMED} more.`);
   });
 
   it("refuses when the scans folder holds no scan", () => {

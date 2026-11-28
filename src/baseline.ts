@@ -169,6 +169,9 @@ export function sitesIn(root: string): { site: string; latest: string }[] {
   return current.length > 0 ? current : sites;
 }
 
+/** How many sites a refusal's hint names before it counts the rest (", and N more"). */
+export const SITES_NAMED = 3;
+
 /**
  * The latest scan of the only site in the scans folder `root`, for a command given no `<scan>`; a refusal
  * when it holds no scan, or scans of more than one site, whose hint lists them.
@@ -183,7 +186,7 @@ export function latestScanOfOnlySite(root: string, command: string): string {
     );
   }
   if (sites.length > 1) {
-    const named = sites.slice(0, 10).map((s) => shown(s.site));
+    const named = sites.slice(0, SITES_NAMED).map((s) => shown(s.site));
     const more = sites.length - named.length;
     throw new Refusal(
       `the scans folder holds scans of ${sites.length} sites, so ${command} cannot tell which one to read.`,
