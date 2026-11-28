@@ -125,7 +125,7 @@ browser opens, too.
 | A `--baseline` that is not a file (a device, a pipe) | `--baseline is not a file: <path>` | the same hint |
 | A `--baseline` over 50 MB, the limit on `scan.json` | `--baseline is over the 52428800 byte limit on scan.json: <path>` | the same hint |
 | A `--baseline` that is not JSON (or not UTF-8), or has no `schema` | `--baseline is not a scan.json: <path> is not JSON.` (or `... has no schema version.`) | the same hint |
-| A `--baseline` of another `schema` major | `--baseline is a scan.json of schema 2, and this version of A11y Genie reads schema 1 (1.x).` | `scan again with this version to make a baseline it can read, or run the version that wrote it.` |
+| A `--baseline` of another `schema` major | `--baseline is a scan.json of schema 2, and this version of A11y Genie reads schema 1 (1.x).` | `scan again with this version, or run the version that wrote it.` |
 | A `--baseline` the schema does not hold, or that lists a finding id twice | `--baseline is not a scan.json A11y Genie wrote: <path> does not match schema/scan-1.json at .findings[0].impact.` (and `, and 2 more` when there are more); `... lists the finding <id> twice.` It names where, never the value the file held | the same hint |
 | An argument after `cards`'s first | `cards takes one scan folder, and got more: "b"` | `run a11y-genie --help to see what exists so far.` |
 | An unknown flag after `cards` (`--toolkit` too, until the ToolKit hand-off is built) | the words of Node's argument parser, such as `Unknown option '--toolkit'. ...` | the same hint |

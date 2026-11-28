@@ -85,7 +85,7 @@ export function readScanFile(path: string, flag: string, limit: number = LIMITS.
   if (Number(major) !== SCHEMA_MAJOR) {
     throw new Refusal(
       `${flag} is a scan.json of schema ${major}, and this version of A11y Genie reads schema ${SCHEMA_MAJOR} (${SCHEMA_MAJOR}.x).`,
-      `scan again with this version to make a baseline it can read, or run the version that wrote it.`,
+      `scan again with this version, or run the version that wrote it.`,
     );
   }
   const problems = validate(scanSchema(), data);
