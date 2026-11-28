@@ -4,7 +4,7 @@ import { CARDS_FLAGS } from "../../src/cards-command.js";
 import { CHECK_FLAGS } from "../../src/check-command.js";
 import { NARRATE_FLAGS } from "../../src/narrate-command.js";
 import { rulesCommand } from "../../src/rules-command.js";
-import { SCAN_FLAGS } from "../../src/scan-command.js";
+import { DEFAULT_FORMATS, SCAN_FLAGS } from "../../src/scan-command.js";
 
 // docs/CLI.md is held to the parser: the flag tables the commands hand to `parseArgs` are the source of truth,
 // and the doc's flag table says, in its last column, which commands take each flag. No browser runs here.
@@ -78,6 +78,13 @@ describe("docs/CLI.md", () => {
       expect(rows.get(flag), `--${flag} has no row in the flag table`).toBeDefined();
       expect([...(rows.get(flag) ?? [])].sort(), `the commands of --${flag}`).toEqual([...commands].sort());
     }
+  });
+
+  it("gives --format's default as the parser has it, and names each of its formats", () => {
+    const row = doc.split("\n").find((line) => line.startsWith("| `--format` |")) ?? "";
+    const cells = row.split(" | ");
+    expect(cells[2]).toBe(`\`${DEFAULT_FORMATS}\``);
+    for (const format of DEFAULT_FORMATS.split(",")) expect(cells[1]).toContain(`\`${format}\``);
   });
 
   it("has no row for a flag that no command takes", () => {
