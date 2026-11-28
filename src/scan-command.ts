@@ -12,6 +12,7 @@ import { previousScan } from "./baseline.js";
 import { BROWSER_CHANNELS, DEFAULT_CHANNEL, isBrowserChannel } from "./browser.js";
 import { notCheckedNow, sincePreviousLine, unverifiedOf, withPrevious } from "./compare.js";
 import type { Impact } from "./finding.js";
+import { renderHtmlReport } from "./html-report.js";
 import { narrationLines, NARRATION_DIR, renderTranscript } from "./narrate.js";
 import { checkOutFolder } from "./out-folder.js";
 import { printable, printableLine } from "./printable.js";
@@ -28,7 +29,7 @@ import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.
 const SERVE_HINT =
   "give a full address that starts with http:// or https://. To scan a built site, serve it first, for example: npx serve dist";
 
-const FORMATS = ["md", "json"] as const;
+const FORMATS = ["md", "json", "html"] as const;
 type Format = (typeof FORMATS)[number];
 
 /** What a page tried, in the CLI's one line. Counts only: page text is never printed here. */
@@ -94,15 +95,18 @@ export interface PreparedScan {
   commit: string | null;
 }
 
-/** `--format md,json`, repeatable: each value is a comma-separated list. */
+/** The reports written when `--format` is not given: all of them (spec 4.2). */
+export const DEFAULT_FORMATS = "md,json,html";
+
+/** `--format md,json,html`, repeatable: each value is a comma-separated list. */
 function parseFormats(values: string[] | undefined): Set<Format> {
   const chosen = new Set<Format>();
-  for (const value of values ?? ["md,json"]) {
+  for (const value of values ?? [DEFAULT_FORMATS]) {
     for (const name of value.split(",")) {
       if (!(FORMATS as readonly string[]).includes(name)) {
         throw new Refusal(
           `unknown --format: ${printableLine(name).slice(0, 80) || "(empty)"}`,
-          `use ${FORMATS.join(" or ")}, or both, separated by a comma.`,
+          `use ${FORMATS.slice(0, -1).join(", ")} or ${FORMATS.at(-1)}, or several, separated by commas.`,
         );
       }
       chosen.add(name as Format);
@@ -257,8 +261,8 @@ function refuseUnwritable(error: unknown, where: string): never {
 }
 
 /**
- * Writes the scan folder, whole or not at all: `scan.json`, `report.md` unless `--format` leaves it out, and the
- * narration. A write that fails part way leaves nothing (src/scans-folder.ts) and is refused. `write` writes one
+ * Writes the scan folder, whole or not at all: `scan.json`, `report.md` and `report.html` unless `--format` leaves them
+ * out, and the narration. A write that fails part way leaves nothing (src/scans-folder.ts) and is refused. `write` writes one
  * file; tests pass one that fails.
  */
 export function writeScan(prepared: PreparedScan, record: ScanRecord, write = writeScanFile): string {
@@ -267,6 +271,7 @@ export function writeScan(prepared: PreparedScan, record: ScanRecord, write = wr
       // scan.json is the record every other file is made from, so it is always written.
       write(folder, "scan.json", scanJson(record));
       if (prepared.formats.has("md")) write(folder, "report.md", renderReport(record));
+      if (prepared.formats.has("html")) write(folder, "report.html", renderHtmlReport(record));
       // The transcript of each narrated flow, in `narration/`. Always written: it is what narrating is for.
       if (record.workflows.length > 0) mkdirSync(join(folder, NARRATION_DIR));
       for (const flow of record.workflows) write(folder, flow.file, printable(renderTranscript(flow)));

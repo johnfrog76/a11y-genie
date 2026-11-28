@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CRITERION_WORDING, RULE_WORDING } from "../../src/plain.js";
+import { renderHtmlReport } from "../../src/html-report.js";
 import { emptyScanSentence, renderReport } from "../../src/report.js";
 import { CANNOT_SEE } from "../../src/scan-record.js";
 import { cardFile, cardsOf } from "../../src/cards.js";
@@ -144,9 +145,14 @@ describe("the known-gaps page", () => {
 });
 
 describe("what a report says", () => {
-  it.each(GOLDEN_PAGES)("%s.html: neither golden claims anything", (name) => {
+  it.each(GOLDEN_PAGES)("%s.html: no golden claims anything, report.html included", (name) => {
     expect(neverClaimViolations(readGolden(name, "report.md"))).toEqual([]);
     expect(neverClaimViolations(readGolden(name, "scan.json"))).toEqual([]);
+    expect(neverClaimViolations(readGolden(name, "report.html"))).toEqual([]);
+  });
+
+  it("the check report's HTML golden claims nothing", () => {
+    expect(neverClaimViolations(readFileSync(`${GOLDEN_DIR}check/report.html`, "utf8"))).toEqual([]);
   });
 
   it.each(GOLDEN_PAGES)(
@@ -170,6 +176,10 @@ describe("what a report says", () => {
     expect(neverClaimViolations(report)).toEqual([]);
     expect(report).toContain(emptyScanSentence(record));
     expect(report).toContain("## What this scan cannot see");
+    const page = renderHtmlReport(record);
+    expect(neverClaimViolations(page)).toEqual([]);
+    expect(page).toContain(emptyScanSentence(record));
+    expect(page).toContain('<h2 id="cannot-see">What this scan cannot see</h2>');
   });
 
   it("the fixed text of what a scan cannot see claims nothing", () => {
