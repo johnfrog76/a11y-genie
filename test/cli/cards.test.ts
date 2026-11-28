@@ -128,7 +128,7 @@ describe("a11y-genie cards <scan>", () => {
 
   it("refuses a second argument and an unknown flag", () => {
     expectRefusal(run(["a", "b"]), /^Error: cards takes one scan folder, and got more: "b"$/);
-    expectRefusal(run(["--toolkit"]), /^Error: Unknown option '--toolkit'/);
+    expectRefusal(run(["--nope"]), /^Error: Unknown option '--nope'/);
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(

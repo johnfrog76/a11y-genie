@@ -69,7 +69,11 @@ export interface ProbeOptions {
   env: NodeJS.ProcessEnv;
   offline?: boolean;
   prefix?: string;
+  /** `--toolkit-space`: reaches ToolKit as P20_ACTIVE_SPACE in the child shell only. */
+  space?: string;
   platform?: NodeJS.Platform;
+  /** Only for tests: a shorter limit than PROBE_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
 
 /** The first of `SHELLS` on the PATH, as an executable file; undefined when there is none. */
@@ -103,23 +107,60 @@ function isExecutable(path: string, platform: NodeJS.Platform): boolean {
   }
 }
 
-/** The environment a child shell gets: the run's own, with PowerShell's own calls turned off. */
-export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const quiet = Object.keys(POWERSHELL_QUIET);
+/**
+ * The environment a child shell gets: the run's own, with PowerShell's own calls turned off, and the Space named by
+ * `--toolkit-space` as P20_ACTIVE_SPACE, in the child only, so the person's own setting is never changed.
+ */
+export function childEnv(env: NodeJS.ProcessEnv, space?: string): NodeJS.ProcessEnv {
+  const quiet = [...Object.keys(POWERSHELL_QUIET), ...(space === undefined ? [] : ["P20_ACTIVE_SPACE"])];
   const own = Object.entries(env).filter(([name]) => !quiet.includes(name.toUpperCase()));
-  return { ...Object.fromEntries(own), ...POWERSHELL_QUIET };
+  return {
+    ...Object.fromEntries(own),
+    ...POWERSHELL_QUIET,
+    ...(space === undefined ? {} : { P20_ACTIVE_SPACE: space }),
+  };
+}
+
+export interface ShellResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  /** Why the shell gave no answer of its own, when it did not: it timed out, could not start, or was stopped. */
+  noAnswer?: string;
 }
 
 /** Runs `args` in `shell` with no profile, each value its own argument and no shell parsing any of it. */
-function run(shell: Shell, args: readonly string[], env: NodeJS.ProcessEnv) {
-  return spawnSync(shell.path, ["-NoProfile", "-NonInteractive", ...args], {
+export function runShell(
+  shell: Shell,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number,
+  space?: string,
+): ShellResult {
+  const result = spawnSync(shell.path, ["-NoProfile", "-NonInteractive", ...args], {
     cwd: OWN_FOLDER,
-    env: childEnv(env),
+    env: childEnv(env, space),
     encoding: "utf8",
     windowsHide: true,
-    timeout: PROBE_TIMEOUT_MS,
+    timeout: timeoutMs,
     maxBuffer: 1024 * 1024,
   });
+  const out = { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ETIMEDOUT")
+    return { ...out, noAnswer: `${shell.name} gave no answer in ${timeoutMs / 1000} s` };
+  if (result.error !== undefined)
+    return { ...out, noAnswer: `${shell.name} could not be started (${code ?? "error"})` };
+  if (result.signal !== null) return { ...out, noAnswer: `${shell.name} was stopped (${result.signal})` };
+  return out;
+}
+
+/**
+ * True when ToolKit confirmed the Space named: it reports that Space as the one it files in, and declares it. A
+ * Space it does not declare does not fail in ToolKit (it falls back to another), so both have to hold.
+ */
+export function confirmsSpace(state: ToolkitState, slug: string): boolean {
+  return state.state === "found" && state.space === slug && (state.spaces ?? []).includes(slug);
 }
 
 /** Asks, in order: is there a shell, and does ToolKit's `<prefix>NewPrompt` resolve in it. */
@@ -129,7 +170,14 @@ export function probeToolkit(options: ProbeOptions): ToolkitState {
   const shell = findShell(options.env, platform);
   if (shell === undefined) return { state: "absent", reason: NO_POWERSHELL };
   const prefix = options.prefix ?? DEFAULT_PREFIX;
-  const result = run(shell, ["-File", HANDOFF, "-Probe", "-Prefix", prefix], options.env);
+  const result = runShell(
+    shell,
+    ["-File", HANDOFF, "-Probe", "-Prefix", prefix],
+    options.env,
+    options.timeoutMs ?? PROBE_TIMEOUT_MS,
+    options.space,
+  );
+  if (result.noAnswer !== undefined) return { state: "absent", reason: result.noAnswer };
   const line = result.status === 0 ? PROBE_LINE.exec(result.stdout.replace(/\r\n/g, "\n"))?.[1] : undefined;
   if (line === undefined) {
     // On Windows a policy that refuses the script reads the same as no ToolKit, so it is asked which.
@@ -147,7 +195,7 @@ export function probeToolkit(options: ProbeOptions): ToolkitState {
  * not held to the policy, so it answers where `-File` was refused.
  */
 function executionPolicy(shell: Shell, env: NodeJS.ProcessEnv): BlockingPolicy | undefined {
-  const result = run(shell, ["-Command", "Get-ExecutionPolicy"], env);
+  const result = runShell(shell, ["-Command", "Get-ExecutionPolicy"], env, PROBE_TIMEOUT_MS);
   if (result.status !== 0) return undefined;
   const answer = result.stdout.trim().toLowerCase();
   return BLOCKING_POLICIES.find((policy) => policy.toLowerCase() === answer);
