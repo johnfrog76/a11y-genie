@@ -106,6 +106,7 @@ advice), the rule, the fix and the elements, quoted from the page, and ends with
 
 ```sh
 a11y-genie cards [<scan>] [--offline]
+a11y-genie cards [<scan>] --toolkit [--yes] [--refile] [--toolkit-prefix <p>] [--toolkit-space <s>]
 ```
 
 ```sh
@@ -119,10 +120,21 @@ network.
 
 Once the cards are written, `cards` looks for ToolKit: it asks PowerShell (`pwsh`, else `powershell`) to run the
 package's `toolkit/handoff.ps1 -Probe`, and its last line says what that found, such as
-`ToolKit: found, tkNewPrompt in the Space 'widget'.` or `ToolKit: not found (no PowerShell on the PATH).`
+`ToolKit: found, tkNewPrompt in the Space 'widget'. Add --toolkit to file these cards there.` or `ToolKit: not found (no PowerShell on the PATH).`
 `--offline` does not look, and the line says so. A scan with no open findings writes no card and does not look.
-Nothing is filed in ToolKit yet. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)). The
-card's shape and its file name are in [ARCHITECTURE.md](ARCHITECTURE.md), *Cards*.
+
+With `--toolkit`, `cards` also files each card in ToolKit, worst first, through ToolKit's own `NewPrompt`: one card
+per finding, each value its own argument. It asks once (`File 4 cards in ToolKit, in the Space 'widget'? [y/N]`),
+unless `--yes`; with no terminal to ask on and no `--yes`, it refuses. The Space is ToolKit's own, or the one
+`--toolkit-space` names, which ToolKit must declare. `filed.json`, in the site's folder beside the scan folders,
+records each card filed; a later run files nothing already on it for that Space, and says so, unless `--refile`.
+Everything that can refuse is asked before a card file is written: the flags, ToolKit, the Space, `filed.json`
+and the terminal.
+
+Exit 0; 2 on a refusal, with nothing written or filed; 2 too when ToolKit refuses the first card, with nothing
+filed and the card files written; 4 when ToolKit refuses a card after others were filed, which stay filed and on
+`filed.json` ([EXIT-CODES.md](EXIT-CODES.md)). The card's shape and its file name are in
+[ARCHITECTURE.md](ARCHITECTURE.md), *Cards*; filing is in *Filing in ToolKit*.
 
 ### `rules`
 
@@ -179,6 +191,11 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--same-origin` | none | off | Abort every request to an origin other than the page's own, and say so in the report. Some of the page's content may then be missing. Not stopped: a WebSocket opened from a dedicated worker, a shared worker's requests, and WebRTC ([SECURITY.md](../SECURITY.md), *Known gaps*) | scan, check, narrate |
 | `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded. For `cards`, ToolKit is not looked for | scan, check, narrate, cards |
 | `--commit` | a sha, tag or branch name | `GITHUB_SHA` when it is set | The commit the scan is of, recorded in `scan.json`. Letters, digits, `.`, `_`, `/` and `-`, up to 100 | scan, check, narrate |
+| `--toolkit` | none | off | Also file each card in ToolKit, through its own `NewPrompt`, worst first; it asks once, and files nothing already on `filed.json` for that Space | cards |
+| `--yes` | none | off | With `--toolkit`: file without asking. Needed when there is no terminal | cards |
+| `--refile` | none | off | With `--toolkit`: file again the cards already filed in that Space | cards |
+| `--toolkit-prefix` | letters and digits, at most 16 | `tk` | With `--toolkit`: ToolKit's command prefix | cards |
+| `--toolkit-space` | a Space's name | the Space ToolKit files in | With `--toolkit`: the Space to file in; ToolKit must declare it | cards |
 
 Notes on the flags:
 

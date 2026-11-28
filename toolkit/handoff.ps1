@@ -1,19 +1,26 @@
 <#
   A11y Genie's hand-off to ToolKit.
 
-  Today it only probes: it asks whether ToolKit's <prefix>NewPrompt resolves in this shell, and if it does,
-  which prefix, Space and Spaces ToolKit is set to. It never reads ToolKit's files and never writes a card.
+  It probes, asking whether ToolKit's <prefix>NewPrompt resolves in this shell and, if it does, which prefix,
+  Space and Spaces ToolKit is set to; and it files one card through that verb, with the title, type and
+  description it is given and nothing else. It never reads ToolKit's files and never writes a card file itself:
+  ToolKit does. Every value arrives as its own argument; no command is built from text.
 
   Windows PowerShell 5.1-clean: no ternary, no ?? or ?., no -AsHashtable, no && or || chains.
 
   -Probe    Resolve <prefix>NewPrompt (which loads ToolKit) and print one line:
             A11Y-GENIE-PROBE {"prefix":...,"space":...,"spaces":[...]}
   -Prefix   ToolKit's command prefix, letters and digits only. tk unless given.
-  Exit codes  0 done; 3 ToolKit is not here; anything else a failure.
+  -Title, -Type, -Description   Without -Probe: file one card with these values, through <prefix>NewPrompt.
+  Exit codes  0 done; 2 ToolKit stated a refusal (it printed Error: and Hint:); 3 ToolKit is not here;
+              anything else a failure.
 #>
 param(
     [switch]$Probe,
-    [string]$Prefix = 'tk'
+    [string]$Prefix = 'tk',
+    [string]$Title,
+    [string]$Type,
+    [string]$Description
 )
 
 # This script's own errors decide nothing by preference; set here, so a shell default of Stop changes nothing.
@@ -65,5 +72,35 @@ if ($Probe) {
     exit 0
 }
 
-[Console]::Error.WriteLine('Nothing to do: the hand-off takes -Probe.')
-exit 4
+if (-not $PSBoundParameters.ContainsKey('Title')) {
+    [Console]::Error.WriteLine('Nothing to do: the hand-off takes -Probe, or -Title, -Type and -Description.')
+    exit 4
+}
+
+# The verb's outcome, by ToolKit's refusal contract: $LASTEXITCODE 0 is success, 2 a stated refusal (it has
+# printed Error: and Hint:), anything else a failure. With TOOLKIT_QUIET_STARTUP set, as above, ToolKit's guard
+# also throws on a refusal or a failure, with $LASTEXITCODE set first. An error it writes and does not handle comes
+# through the error stream and is a failure though nothing throws; a native program's stderr (git) comes through
+# as a RemoteException record and is passed on as text.
+$failures = 0
+$global:LASTEXITCODE = 0
+try {
+    & $verb -Title $Title -Type $Type -Description $Description 2>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) {
+            [Console]::Error.WriteLine($_.ToString())
+            if (-not ($_.Exception -is [System.Management.Automation.RemoteException])) {
+                $failures = $failures + 1
+            }
+        } else {
+            $_
+        }
+    }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    if ($LASTEXITCODE -eq 2) { exit 2 }
+    exit 1
+}
+if ($failures -gt 0) { exit 1 }
+if ($LASTEXITCODE -eq 2) { exit 2 }
+if ($LASTEXITCODE) { exit 1 }
+exit 0
