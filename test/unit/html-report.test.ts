@@ -170,10 +170,15 @@ describe("the content security policy", () => {
         (new RegExp(`(?:^|; )${directive} ([^;]+)`).exec(csp ?? "")?.[1] ?? "").split(" ");
       const sha = (text: string) => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
       const styles = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(([, text]) => sha(text ?? ""));
-      // Any script element, in any letter case and with any attributes, so none slips past the count.
-      const scripts = [...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(([, text]) =>
-        sha(text ?? ""),
-      );
+      // Every script element, in any letter case and with any attributes, found by searching the text, so none
+      // slips past the count: from each "<script" to the next "</script", whatever follows it.
+      const lower = page.toLowerCase();
+      const scripts: string[] = [];
+      for (let at = lower.indexOf("<script"); at !== -1; at = lower.indexOf("<script", at + 1)) {
+        const open = lower.indexOf(">", at);
+        const close = lower.indexOf("</script", open);
+        scripts.push(sha(page.slice(open + 1, close === -1 ? undefined : close)));
+      }
       expect(styles).toHaveLength(1);
       expect(hashes("style-src")).toEqual(styles);
       expect(hashes("script-src")).toEqual(scripts.length === 0 ? ["'none'"] : scripts);
