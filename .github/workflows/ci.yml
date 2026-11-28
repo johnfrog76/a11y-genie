@@ -45,3 +45,39 @@ jobs:
         working-directory: web
       - run: npm run smoke
         working-directory: web
+
+  # The ToolKit hand-off on Windows (#35): toolkit/handoff.ps1 in pwsh 7 and in Windows PowerShell 5.1, whose command
+  # line is rebuilt with other quoting rules, against a stand-in for ToolKit's verb (test/toolkit/handoff-real.test.ts),
+  # and the execution policy read as "blocked" when it refuses the script. No browser: the ToolKit tests have their
+  # own config, vitest.toolkit.config.ts. The POSIX stub suites run on the test job above.
+  toolkit-windows:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: The ToolKit tests, in pwsh 7 and Windows PowerShell 5.1
+        run: npx vitest run --config vitest.toolkit.config.ts
+      - name: Set the execution policy to Restricted for this account, in both shells
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -Scope CurrentUser Restricted -Force
+          powershell.exe -NoProfile -Command "Set-ExecutionPolicy -Scope CurrentUser Restricted -Force"
+          Get-ExecutionPolicy -List
+          powershell.exe -NoProfile -Command "Get-ExecutionPolicy -List"
+      # cmd, not pwsh: Actions runs a pwsh step as a script file, which Restricted now refuses too.
+      - name: The execution policy, read as blocked
+        shell: cmd
+        env:
+          A11Y_GENIE_POLICY_TEST: Restricted
+        run: |
+          set PSExecutionPolicyPreference=
+          npx vitest run --config vitest.toolkit.config.ts test/toolkit/policy-real.test.ts

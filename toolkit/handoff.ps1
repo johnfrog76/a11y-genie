@@ -11,16 +11,24 @@
   -Probe    Resolve <prefix>NewPrompt (which loads ToolKit) and print one line:
             A11Y-GENIE-PROBE {"prefix":...,"space":...,"spaces":[...]}
   -Prefix   ToolKit's command prefix, letters and digits only. tk unless given.
-  -Title, -Type, -Description   Without -Probe: file one card with these values, through <prefix>NewPrompt.
+  -TitleBase64, -Type, -DescriptionBase64
+            Without -Probe: file one card through <prefix>NewPrompt. The title and the description arrive as
+            "x" followed by the base64 of their UTF-8 bytes, so PowerShell's own parser never reads them: a value
+            such as $true, -Probe or a quote reaches ToolKit as written, in pwsh 7 and in Windows PowerShell 5.1,
+            whose command line is rebuilt with other quoting rules. The leading "x" keeps an empty value a token.
+            -Type is Bug or Task.
+  -ModuleRoot  Only for A11y Genie's own tests: the one folder ToolKit is loaded from, set inside this shell,
+            since pwsh puts the user and system module paths back at startup.
   Exit codes  0 done; 2 ToolKit stated a refusal (it printed Error: and Hint:); 3 ToolKit is not here;
               anything else a failure.
 #>
 param(
     [switch]$Probe,
     [string]$Prefix = 'tk',
-    [string]$Title,
+    [string]$TitleBase64,
     [string]$Type,
-    [string]$Description
+    [string]$DescriptionBase64,
+    [string]$ModuleRoot
 )
 
 # This script's own errors decide nothing by preference; set here, so a shell default of Stop changes nothing.
@@ -28,6 +36,10 @@ $ErrorActionPreference = 'Continue'
 
 # ToolKit's marker for a caller that is not a person at a terminal: it silences the first-run banner.
 $env:TOOLKIT_QUIET_STARTUP = '1'
+
+if ($ModuleRoot) {
+    $env:PSModulePath = $ModuleRoot
+}
 
 if ($Prefix -notmatch '^[A-Za-z0-9]{1,16}$') {
     [Console]::Error.WriteLine('The prefix must be letters and digits only.')
@@ -72,10 +84,12 @@ if ($Probe) {
     exit 0
 }
 
-if (-not $PSBoundParameters.ContainsKey('Title')) {
-    [Console]::Error.WriteLine('Nothing to do: the hand-off takes -Probe, or -Title, -Type and -Description.')
+if (-not ($TitleBase64 -match '^x[A-Za-z0-9+/=]*$' -and $DescriptionBase64 -match '^x[A-Za-z0-9+/=]*$')) {
+    [Console]::Error.WriteLine('Nothing to do: the hand-off takes -Probe, or -TitleBase64, -Type and -DescriptionBase64.')
     exit 4
 }
+$Title = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($TitleBase64.Substring(1)))
+$Description = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($DescriptionBase64.Substring(1)))
 
 # The verb's outcome, by ToolKit's refusal contract: $LASTEXITCODE 0 is success, 2 a stated refusal (it has
 # printed Error: and Hint:), anything else a failure. With TOOLKIT_QUIET_STARTUP set, as above, ToolKit's guard

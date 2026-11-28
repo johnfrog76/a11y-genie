@@ -39,7 +39,8 @@ npm pack --dry-run  # what the package would ship
 `npm run format` fixes what Prettier finds. To run one test file while you work:
 `npx vitest run test/unit/order.test.ts` (run `npm run build` first for a file in `test/cli/`). A few tests are
 about the Chrome channel itself; they start your installed Chrome, so they run only with
-`A11Y_GENIE_TEST_CHROME=1 npm test`.
+`A11Y_GENIE_TEST_CHROME=1 npm test`. With a ToolKit checkout on your machine, `A11Y_GENIE_TOOLKIT=<its folder> npm test`
+also files one card through it, into a throwaway hub the test makes, never your own.
 
 The tests run on Playwright's headless shell, which runs Chromium's older headless mode. A person's scan runs on
 their Chrome or on the full Chromium, so run the tests on the full build as well at a milestone, or by hand when a

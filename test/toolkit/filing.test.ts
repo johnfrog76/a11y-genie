@@ -7,7 +7,7 @@ import { cardsOf } from "../../src/cards.js";
 import { type Asker, cardsCommand } from "../../src/cards-command.js";
 import { LEDGER_FILE, readLedger } from "../../src/filed-ledger.js";
 import { Refusal } from "../../src/refusal.js";
-import { bound, readCreated, UNKNOWN_CARD } from "../../src/toolkit-file.js";
+import { bound, encoded, readCreated, UNKNOWN_CARD } from "../../src/toolkit-file.js";
 import { HANDOFF } from "../../src/toolkit-probe.js";
 import { builtCli } from "../helpers/built-cli.js";
 import { readGolden, readGoldenRecord } from "../helpers/goldens.js";
@@ -75,9 +75,9 @@ describe.runIf(posix)("cards --toolkit, with stub shells", () => {
       const card = CARDS[i]!;
       expect(args.slice(0, 6)).toEqual(["-NoProfile", "-NonInteractive", "-File", HANDOFF, "-Prefix", "tk"]);
       expect(args.slice(6)).toEqual([
-        `-Title:${card.title}`,
+        `-TitleBase64:${encoded(card.title)}`,
         `-Type:${card.type}`,
-        `-Description:${card.body}`,
+        `-DescriptionBase64:${encoded(card.body)}`,
       ]);
     });
     const ledger = readLedger(join(site, LEDGER_FILE));
@@ -248,6 +248,14 @@ describe.runIf(posix)("cards --toolkit, with stub shells", () => {
 });
 
 describe("the hand-off's arguments", () => {
+  it("sends the title and body as base64, so PowerShell's parser never reads them (#252)", () => {
+    for (const value of ["$true", "$false", "", "-Probe", "ünïcödé ✓\nline two"]) {
+      const token = encoded(value);
+      expect(token).toMatch(/^x[A-Za-z0-9+/=]*$/);
+      expect(Buffer.from(token.slice(1), "base64").toString("utf8")).toBe(value);
+    }
+  });
+
   it("binds each value to its parameter as one token, so a value can never read as a parameter", () => {
     for (const value of ["-Probe", "--", "-x: y", 'a "quoted" title; $(rm -rf /)\nline two', "`$env:HOME`"]) {
       expect(bound("Title", value)).toEqual([`-Title:${value}`]);

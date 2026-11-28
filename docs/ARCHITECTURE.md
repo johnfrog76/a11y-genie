@@ -1249,7 +1249,7 @@ saying what it found. With `--toolkit` it files them too (*Filing in ToolKit*, b
   `--offline`. Where `pwsh` is installed, it also runs the real script against a stand-in module, with a prefix
   no ToolKit uses and a fresh `HOME`, so the machine's own ToolKit is never loaded. `test/cli/cards.test.ts`
   runs every `cards` with a PATH of its own, so no test looks for the machine's ToolKit. The stubs are POSIX
-  only; a Windows job for both shells is the next change.
+  only; the real script runs on Windows too (*Filing in ToolKit*, *On Windows*, below).
 
 ## Filing in ToolKit (`src/toolkit-file.ts`, `src/filed-ledger.ts`, `src/cards-command.ts`)
 
@@ -1264,9 +1264,11 @@ finding. A11y Genie never writes a card file in ToolKit's hub: ToolKit does.
   report it as the Space it files in and declare it: a Space ToolKit does not declare falls back to another one
   inside ToolKit, with no error, so both are checked. Without the flag, the Space ToolKit says it files in is
   used, and a ToolKit that names none is refused.
-- **The call.** `<shell> -NoProfile -NonInteractive -File handoff.ps1 -Prefix tk -Title:<title> -Type:<Bug|Task>
-  -Description:<body>`. Each value is bound to its parameter as one token, so a title that is itself `-Probe`,
-  `--` or `-x: y` is never read as a parameter; quotes, `;`, `$()` and newlines arrive as written, since no shell
+- **The call.** `<shell> -NoProfile -NonInteractive -File handoff.ps1 -Prefix tk -TitleBase64:x<base64>
+  -Type:<Bug|Task> -DescriptionBase64:x<base64>`. The title and the body travel as `x` and the base64 of their
+  UTF-8 bytes, decoded inside the script, so PowerShell's own parser never reads them: bound as `-Title:<value>`,
+  a value of exactly `$true`, `$false` or `$null` was converted on its way in (#252), and Windows PowerShell 5.1
+  rebuilds its command line with other quoting rules. The leading `x` keeps an empty value a token. No shell
   parses any of it. The title is cleaned to one line and the body by `printable`, as the card file is.
 - **ToolKit's answer.** `handoff.ps1` reads ToolKit's refusal contract: 0 filed, 2 a stated refusal (its `Error:`
   line is kept as the sentence), anything else a failure. The card's id comes from ToolKit's success line,
@@ -1290,6 +1292,24 @@ finding. A11y Genie never writes a card file in ToolKit's hub: ToolKit does.
   arguments of each call, the ledger, `--refile`, the Space as part of the key, exit 4, exit 2, exit 3, an
   unreadable line, every refusal with nothing written, and the question (yes, no, nothing to ask, no terminal),
   asked in the run through `cardsCommand`'s `Asker`.
+- **The real script.** `test/toolkit/handoff-real.test.ts` runs `handoff.ps1` in each real PowerShell the machine
+  has, against a stand-in for ToolKit's verb that writes what it was given: twenty values a title or a body could
+  hold (`-Probe`, `--`, `$(Get-Date)`, a quote and `Write-Host`, a newline, backticks, `--%`, `$env:HOME`, a `;`
+  and a command, pipes, the empty string, `$true`, `$false`, `$null`, Unicode) each arrive byte for byte, and a
+  script in a folder whose path has spaces runs. The stand-in is loaded with `-ModuleRoot`, a test-only parameter
+  that sets `PSModulePath` inside the shell (pwsh puts the user and system paths back at startup), under a prefix
+  no ToolKit uses.
+- **On Windows.** CI's `toolkit-windows` job runs `test/toolkit/` with `vitest.toolkit.config.ts` (no browser) in
+  pwsh 7 and Windows PowerShell 5.1, then sets the execution policy to `Restricted` for the runner's account in
+  both shells and runs `test/toolkit/policy-real.test.ts`, which holds that each reads as *blocked*, naming the
+  policy. The policy step runs from `cmd`, since Actions runs a pwsh step as a script, which `Restricted` refuses.
+- **A real ToolKit.** `test/toolkit/toolkit-real.test.ts` runs only when `A11Y_GENIE_TOOLKIT` names a ToolKit
+  checkout (CI has none). It loads that checkout alone, points `PROMPTS_ROOT` at a fresh, empty hub that
+  declares one Space, `test`, names it with `P20_ACTIVE_SPACE`, sets `P20_TEST_RUN` and leaves out every
+  `TEAMS_WEBHOOK_*`, all in the child shell only, so no card reaches anyone's real hub. It probes, files one card
+  with a hostile title, and finds that card's file, named by the id A11y Genie read, in the Space's folder.
+  ToolKit appends one line to a usage log in the checkout it was loaded from; nothing else is written outside
+  the temp hub.
 
 ## Hostile pages (`src/context.ts`)
 
