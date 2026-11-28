@@ -18,6 +18,7 @@
   "files": [
     "agentic/fix-loop.prompt.md",
     "schema",
+    "toolkit/handoff.ps1",
     "dist",
     "THIRD-PARTY-NOTICES.md",
     "LICENSE"
