@@ -59,6 +59,9 @@ Run all five before you ask for a review. CI runs the same five in that order, o
   docs/ARCHITECTURE.md (*Plain words*) says how to add a rule's words.
 - `src/rules-command.ts` is `a11y-genie rules`; `src/genie-rules.ts` is the registry of the product's own
   `genie/*` rules, which each check registers itself in.
+- `toolkit/handoff.ps1` is the package's one PowerShell file, and `src/toolkit-probe.ts` runs it to look for ToolKit
+  after `cards` writes its cards; `src/toolkit-line.ts` is the line that says what it found. `scan` and `check`
+  never start PowerShell.
 - `agentic/fix-loop.prompt.md` is the prompt file for a coding agent: the scan, fix, rescan loop, its stops and
   the lines it prints. `src/prompt-command.ts` is `a11y-genie prompt`, which prints it from the package's own
   folder. `test/cli/prompt.test.ts` holds it to the product: every command and flag it names is in `--help`,
@@ -92,7 +95,7 @@ Run all five before you ask for a review. CI runs the same five in that order, o
   scans the page with A11y Genie and fails on any critical or serious finding. `site/` is not in the package.
 - `docs/ARCHITECTURE.md` says how the parts work and why, including what was checked against a real browser.
 - `docs/JSON.md` documents the finding's fields and axe-core's result shape at the pinned version.
-- `THIRD-PARTY-NOTICES.md` ships in the package, and so do `dist/`, `schema/` and the prompt file. Nothing else does: `files` in
+- `THIRD-PARTY-NOTICES.md` ships in the package, and so do `dist/`, `schema/`, `toolkit/handoff.ps1` and the prompt file. Nothing else does: `files` in
   `package.json` is an allow-list. Check it with `npm pack --dry-run` before changing it.
 
 ## Rules that are easy to break
