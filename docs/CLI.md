@@ -34,7 +34,7 @@ nothing scanned or written.
 ### `scan`
 
 Loads each page in a browser with a new, empty profile, in each state it is asked for, runs axe-core and the
-keyboard checks on it, and writes `scan.json` and `report.md` to a new folder (see *Where output goes*, below).
+keyboard checks on it, and writes `scan.json`, `report.md` and `report.html` to a new folder (see *Where output goes*, below).
 
 ```sh
 a11y-genie scan <url> [flags]
@@ -170,7 +170,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--storage-state` | a file | none | A Playwright storage state file, for signed-in pages. It is read, never copied into the scan, and never printed | scan, check, narrate |
 | `--json` | none | off | Print `scan.json` on stdout. Everything else goes to stderr | scan, check, narrate, rules |
 | `--out` | a folder | the per-user scans folder | Where the scan folder goes | scan, check, narrate |
-| `--format` | `md`, `json`, or `md,json`; repeatable | `md,json` | Which reports to write beside `scan.json`, which is always written | scan, check, narrate |
+| `--format` | `md`, `json` or `html`, or several separated by commas; repeatable | `md,json,html` | Which reports to write beside `scan.json`, which is always written | scan, check, narrate |
 | `--browser-channel` | `chrome`, `msedge` or `chromium` | `chrome` | Which browser to launch. `chrome` and `msedge` are the ones installed on this machine; `chromium` is Playwright's own, downloaded once if it is not there yet | scan, check, narrate |
 | `--no-download` | none | off | Never download Playwright's Chromium: with no Chrome, refuse instead | scan, check, narrate |
 | `--allow-private` | none | off | Let a public page reach loopback, link-local and private addresses, which are blocked by default. A target that is itself one of them is never limited | scan, check, narrate |
@@ -206,8 +206,8 @@ Notes on the flags:
 - **The lines for a person** of `scan`, `check` and `narrate` go to stdout without `--json`: what is new or
   fixed, anything not scanned, how many problems, what the page tried and was stopped from doing, how many items
   need a person to look, and the folder written.
-- **The files** go in a new folder for each scan, outside the project that is scanned: `scan.json`, `report.md`
-  unless `--format json`, and `narration/` for a narrated flow. Nothing is written inside a scanned project. A
+- **The files** go in a new folder for each scan, outside the project that is scanned: `scan.json`; `report.md`
+  and `report.html`, unless `--format` leaves them out; and `narration/` for a narrated flow. Nothing is written inside a scanned project. A
   scan folder appears whole or not at all: a write that fails part way, such as on a full disk, is a refusal and
   leaves nothing behind, in `--out` as in the scans folder.
   Their fields are in [JSON.md](JSON.md).
@@ -242,6 +242,6 @@ It is never in a file, in a pipe, or in `--json` output. `NO_COLOR` does not hid
 - [EXIT-CODES.md](EXIT-CODES.md): exit codes, every refusal, and what *not scanned* means.
 - [STEPS.md](STEPS.md): the grammar of `--states`, `--flow` and a config's steps.
 - [CONFIG.md](CONFIG.md): the YAML file of `--config`.
-- [JSON.md](JSON.md): `scan.json`, `report.md`, `rules --json` and the comparison `check` makes.
+- [JSON.md](JSON.md): `scan.json`, `report.md`, `report.html`, `rules --json` and the comparison `check` makes.
 - [CHECKS.md](CHECKS.md): what each rule finds, and what a scan cannot see.
 - [KNOWN-GAPS.md](KNOWN-GAPS.md): what A11y Genie does not do yet, and its known limits.
