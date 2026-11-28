@@ -32,11 +32,22 @@ function attributesIn(page: string): Set<string> {
   return names;
 }
 
+/** `text` with every tag taken out, read character by character: what is between `<` and `>` is dropped. */
+function withoutTags(text: string): string {
+  let out = "";
+  let inTag = false;
+  for (const char of text) {
+    if (char === "<") inTag = true;
+    else if (char === ">" && inTag) inTag = false;
+    else if (!inTag) out += char;
+  }
+  return out;
+}
+
 /** The text of every `<h2>` or `<h3>` in a report, tags taken out and character references read back. */
 function headings(page: string, level: 2 | 3): string[] {
   return [...page.matchAll(new RegExp(`<h${level}[^>]*>([\\s\\S]*?)</h${level}>`, "g"))].map(([, inner]) =>
-    (inner ?? "")
-      .replace(/<[^>]+>/g, "")
+    withoutTags(inner ?? "")
       .replace(/&#39;/g, "'")
       .replace(/&quot;/g, '"')
       .replace(/&lt;/g, "<")
