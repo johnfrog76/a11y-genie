@@ -424,7 +424,7 @@ Its words are for people, where `report.md` is read by agents and terminals too:
 - **Page text is data.** Every piece of text in it (excerpts, selectors, names, live text, addresses, dialog
   messages, axe-core's words, and anything read from a baseline) goes through `escapeHtml`
   (`src/html-escape.ts`): `printable()` first, then `& < > " '` become character references. The page is built
-  with a tagged template, `html`, that escapes every value put into it, so a value cannot be left raw by
+  with a tagged template, `markup`, that escapes every value put into it, so a value cannot be left raw by
   forgetting to. Only an `https:` address is a link (a rule's help page); every other address, a page's own
   included, is shown as text, so a `javascript:` or `data:` address is never followed.
 - It makes no claim about a site that a scan cannot back: `test/unit/never-claim.test.ts` reads its goldens.
