@@ -11,13 +11,21 @@ import {
 } from "../../src/compare.js";
 import type { AxeScan, Finding, Impact } from "../../src/finding.js";
 import { renderReport } from "../../src/report.js";
-import { buildPagesRecord, type ScanRecord, type StateResult } from "../../src/scan-record.js";
-import { CARRIED_TEXT_CHARS } from "../../src/compare.js";
+import {
+  buildPagesRecord,
+  fitToSize,
+  scanJson,
+  type ScanRecord,
+  type StateResult,
+} from "../../src/scan-record.js";
+import { scanLines, type PreparedScan } from "../../src/scan-command.js";
+import { CARRIED_ITEMS, CARRIED_TEXT_CHARS } from "../../src/compare.js";
+import { axeHelpUrl } from "../../src/map-axe.js";
 import { scanSchema, validate } from "../../src/json-schema.js";
 import { readGolden } from "../helpers/goldens.js";
 import { neverClaimViolations } from "../helpers/never-claim.js";
 
-// How two scans are compared (spec 4.6), with no browser: records built from made-up axe-core findings.
+// How two scans are compared (docs/ARCHITECTURE.md, *Scan, fix, rescan*), with no browser: records built from made-up axe-core findings.
 // test/browser/check.test.ts proves the same over a real page served in three versions.
 
 const schema = scanSchema();
@@ -151,7 +159,7 @@ describe("check against a baseline", () => {
     expect(record.exit).toBe(1);
   });
 
-  it("reads elements whose selectors moved, as many as before, as still: never fixed plus new (R11)", () => {
+  it("reads elements whose selectors moved, as many as before, as still: never fixed plus new", () => {
     const now = scanOf(
       only(finding("button-name", ["#save", "button:nth-child(3)"]), finding("image-alt", ["img"])),
     );
@@ -161,6 +169,24 @@ describe("check against a baseline", () => {
     expect(button?.fixedElements).toBeUndefined();
     expect(record.summary).toMatchObject({ new: 0, fixed: 0 });
     expect(record.exit).toBe(0);
+  });
+
+  it("never pairs an element of a state not scanned with a new one: the new one is new, the other still and unverified", () => {
+    const before = scanOf([
+      { name: "default", axe: axe() },
+      { name: "dark", axe: axe(finding("image-alt", ["#b"])) },
+    ]);
+    const now = scanOf([
+      { name: "default", axe: axe(finding("image-alt", ["#a"])) },
+      { name: "dark", axe: null, notScanned: "step 1 (colorScheme dark) failed" },
+    ]);
+    const image = byId(check(before, now))["image-alt"];
+    expect(image?.status).toBe("new");
+    expect(image?.unverified).toBe(true);
+    expect(image?.elements.map((e) => [e.selector, e.status, e.unverified ?? false])).toEqual([
+      ["#a", "new", false],
+      ["#b", "still", true],
+    ]);
   });
 
   it("never reads a finding of a state not scanned as fixed: it stays still and unverified, and the run exits 1", () => {
@@ -520,5 +546,174 @@ describe("incomparable", () => {
       "tags",
     );
     expect(incomparable(shape([["a", ["default"]]], []), shape([["a", ["default"]]]))?.what).toBe("tags");
+  });
+});
+
+describe("everything carried from a baseline is cut, and its links are built again", () => {
+  const HUGE = "y".repeat(200_000);
+  function crafted(): ScanRecord {
+    const baseline = scanOf(only(finding("image-alt", ["#a"])));
+    for (const f of baseline.findings) {
+      f.title = HUGE;
+      f.plain = HUGE;
+      f.fix = HUGE;
+      f.rule = { ...f.rule, help: HUGE, helpUrl: "https://evil.example/login" };
+      f.elements = f.elements.map((e) => ({
+        ...e,
+        target: Array.from({ length: 5_000 }, () => HUGE),
+        states: Array.from({ length: 5_000 }, (_, i) => `state-${i.toString()}`),
+      }));
+    }
+    baseline.target.commit = HUGE;
+    return baseline;
+  }
+
+  it("cuts a fixed finding's text and lists, in the record and the report", () => {
+    const record = check(crafted(), scanOf(only()));
+    const [fixed] = record.findings;
+    expect(fixed!.status).toBe("fixed");
+    for (const text of [
+      fixed!.title,
+      fixed!.plain,
+      fixed!.fix,
+      fixed!.rule.help,
+      fixed!.fixedIn!.commit ?? "",
+    ]) {
+      expect([...text].length).toBeLessThanOrEqual(CARRIED_TEXT_CHARS + 1);
+    }
+    const element = fixed!.elements[0]!;
+    expect(element.target.length).toBeLessThanOrEqual(CARRIED_ITEMS);
+    expect(element.states.length).toBeLessThanOrEqual(CARRIED_ITEMS);
+    expect([...String(element.target[0])].length).toBeLessThanOrEqual(CARRIED_TEXT_CHARS + 1);
+    expect([...(record.baseline?.commit ?? "")].length).toBeLessThanOrEqual(CARRIED_TEXT_CHARS + 1);
+    expect(renderReport(record)).not.toContain("y".repeat(CARRIED_TEXT_CHARS + 2));
+  });
+
+  it("never carries the baseline's own link: the rule's is built again from its id", () => {
+    const record = check(crafted(), scanOf(only()));
+    expect(record.findings[0]!.rule.helpUrl).toBe(axeHelpUrl("image-alt"));
+    expect(JSON.stringify(record)).not.toContain("evil.example");
+    expect(renderReport(record)).not.toContain("evil.example");
+  });
+});
+
+describe("fixed since the previous scan", () => {
+  it("counts only what the previous scan had open: a check's findings already fixed are not fixed again", () => {
+    const baseline = scanOf(only(finding("image-alt", ["img"]), finding("button-name", ["button"])));
+    const checked = check(baseline, scanOf(only()));
+    expect(checked.summary).toMatchObject({ fixed: 2 });
+    const next = withPrevious(scanOf(only()), { record: checked });
+    expect(next.summary.sincePrevious).toMatchObject({ new: 0, fixed: 0 });
+  });
+});
+
+describe("check's lines and counts over states not scanned", () => {
+  const prepared = { plan: { url: "http://127.0.0.1:1/page" }, failOn: "minor" } as unknown as PreparedScan;
+  const twoStates = (defaultAxe: AxeScan | null, menuAxe: AxeScan | null): StateResult[] => [
+    defaultAxe === null
+      ? { name: "default", axe: null, notScanned: "it did not answer" }
+      : { name: "default", axe: defaultAxe },
+    menuAxe === null
+      ? { name: "menu", axe: null, notScanned: "step 1 (click button 'Menu') failed" }
+      : { name: "menu", axe: menuAxe },
+  ];
+
+  it("counts in Found only what this run found, and says the rest are still open, not checked (issue 157)", () => {
+    const baseline = scanOf(
+      twoStates(axe(finding("button-name", ["#save"])), axe(finding("label", ["#email"]))),
+    );
+    const record = check(baseline, scanOf(twoStates(axe(finding("button-name", ["#save"])), null)));
+    expect(record.summary.critical).toBe(2);
+    const lines = scanLines(record, prepared, "out");
+    expect(lines).toContain(
+      "Found 1 problem on http://127.0.0.1:1/page, worst first: 1 critical, 0 serious, 0 moderate, 0 minor.",
+    );
+    expect(lines).toContain("1 more still open, not checked this time.");
+  });
+
+  it("says nothing was found when every open finding was carried over unchecked (issue 157)", () => {
+    const baseline = scanOf(
+      twoStates(axe(), axe(finding("button-name", ["#save"]), finding("label", ["#email"]))),
+    );
+    const record = check(baseline, scanOf(twoStates(axe(), null)));
+    const lines = scanLines(record, prepared, "out");
+    expect(lines.some((line) => line.startsWith("Found "))).toBe(false);
+    expect(lines).toContain("2 still open, not checked this time.");
+  });
+
+  it("does not say the ones still open were in the baseline when one was found only where it did not scan (issue 158)", () => {
+    const baseline = scanOf(twoStates(axe(finding("button-name", ["#save"])), null));
+    const record = check(
+      baseline,
+      scanOf(twoStates(axe(finding("button-name", ["#save"])), axe(finding("label", ["#email"])))),
+    );
+    expect(record.exit).toBe(0);
+    expect(scanLines(record, prepared, "out")).toContain(
+      "None of them is new, so the exit is 0: the ones still open were in the baseline, or were found only in states it did not scan.",
+    );
+    // With every one in the baseline, the line is as it was.
+    const plain = check(baseline, scanOf(twoStates(axe(finding("button-name", ["#save"])), axe())));
+    expect(scanLines(plain, prepared, "out")).toContain(
+      "None of them is new, so the exit is 0: the ones still open were in the baseline.",
+    );
+  });
+
+  it("counts a finding unverified this time when the element cap cut all its unseen elements (issue 184)", () => {
+    const baseline = scanOf(
+      twoStates(axe(finding("button-name", ["#save"])), axe(finding("button-name", ["#menu"]))),
+    );
+    const now = scanOf(twoStates(axe(finding("button-name", ["#save"])), null));
+    now.limits = { ...now.limits!, elementsPerFinding: 1 };
+    const record = check(baseline, now);
+    const [button] = record.findings;
+    expect(button).toMatchObject({ status: "still", unverified: true, elementsCut: 1 });
+    expect(button!.elements.some((e) => e.unverified === true)).toBe(false);
+    expect(unverifiedOf(record).thisTime).toBe(1);
+  });
+});
+
+describe("an oversized check record keeps true counts (issue 183)", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, i) => `#f${i}`);
+
+  it("cuts fixed elements under a finding still open, counted in fixedCut, before it gives up the findings", () => {
+    const record = check(
+      scanOf(only(finding("image-alt", ["#open", ...many(300)]))),
+      scanOf(only(finding("image-alt", ["#open"]))),
+    );
+    expect(record.findings[0]!.fixedElements).toHaveLength(300);
+    const limit = Buffer.byteLength(scanJson(record)) - 5000;
+    const fitted = fitToSize(record, limit);
+    expect(Buffer.byteLength(scanJson(fitted))).toBeLessThanOrEqual(limit);
+    expect(validate(schema, fitted)).toEqual([]);
+    const [open] = fitted.findings;
+    expect(open!.status).toBe("still");
+    expect(open!.fixedElements!.length).toBeLessThan(300);
+    expect(open!.fixedElements!.length + open!.fixedCut!).toBe(300);
+    expect(fitted.summary).toMatchObject({ new: 0, still: 1, fixed: 0 });
+  });
+
+  it("counts nothing new, still or fixed once nothing of the findings is kept", () => {
+    const record = check(
+      scanOf(only(finding("image-alt", ["#gone"]), finding("label", ["#still"]))),
+      scanOf(only(finding("label", ["#still"]), finding("button-name", ["#new"]))),
+    );
+    expect(record.summary).toMatchObject({ new: 1, still: 1, fixed: 1 });
+    const fitted = fitToSize(record, 1000);
+    expect(validate(schema, fitted)).toEqual([]);
+    expect(fitted.findings).toEqual([]);
+    expect(fitted.summary).toMatchObject({ new: 0, still: 0, fixed: 0 });
+    expect(checkLine(fitted)).toBe("0 fixed, 0 new, 0 still open");
+  });
+
+  it("reads a plain scan as not comparable with the last once nothing of its findings is kept", () => {
+    const previous = scanOf(only(finding("image-alt", ["img"])));
+    const record = withPrevious(scanOf(only(finding("label", ["#email"]))), { record: previous });
+    expect(record.summary.sincePrevious).toMatchObject({ new: 1, fixed: 1 });
+    const fitted = fitToSize(record, 1000);
+    expect(validate(schema, fitted)).toEqual([]);
+    expect(fitted.summary.sincePrevious).toBeNull();
+    expect(sincePreviousLine(fitted)).toBe(
+      "Not comparable with the last scan: nothing of this scan was kept, since its results were larger than the 1000 byte limit on scan.json.",
+    );
   });
 });

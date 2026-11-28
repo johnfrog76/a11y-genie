@@ -1,6 +1,6 @@
 /**
- * `scan.json`: the record every report is made from, and what `--json` prints. The shape is the spec's
- * (4.5) and is versioned: `schema` is `"<major>.<minor>"`. docs/JSON.md documents each field and
+ * `scan.json`: the record every report is made from, and what `--json` prints. The shape is documented in docs/JSON.md
+ * and is versioned: `schema` is `"<major>.<minor>"`. docs/JSON.md documents each field and
  * `schema/scan-1.json` is its JSON Schema.
  */
 
@@ -42,7 +42,7 @@ export const SCHEMA_VERSION = "1.10";
 /**
  * What a scan cannot see: the questions a person has to answer, because automated rules cannot. Fixed
  * text, the same in every report, with any number of findings or none. It is the guided checklist's seed
- * list (spec 6.7), in the checklist's order, with one line of the product's own after the focus indicator's: where
+ * list (not built yet), in the checklist's order, with one line of the product's own after the focus indicator's: where
  * `genie/focus-visible` cannot see an indicator (src/focus-visible.ts). A record's `cannotSee` is this list, then a line for each page
  * where a native modal dialog was open (`nativeModalLine`, src/keyboard-trap.ts).
  */
@@ -74,7 +74,7 @@ export interface RecordElement extends FindingElement {
 }
 
 /**
- * A finding against an earlier scan (spec 4.5, 4.6). `new`: not in it, or with an element it did not have. `still`:
+ * A finding against an earlier scan (docs/JSON.md). `new`: not in it, or with an element it did not have. `still`:
  * in both. `fixed`: in it, and not found now; only a `check` lists fixed findings.
  */
 export type FindingStatus = "new" | "still" | "fixed";
@@ -323,13 +323,22 @@ function toRecordFinding(
     kind: finding.kind,
     impact: finding.impact,
     page: finding.page,
-    title: `${help === "" ? finding.rule.id : help} on ${finding.page}`,
+    title: findingTitle(help === "" ? finding.rule.id : help, finding.page),
     plain: words?.plain ?? (help === "" ? finding.rule.id : help),
     fix: words?.fix ?? fixOf(finding as Finding),
     elements,
     ...(cut > 0 ? { elementsCut: cut } : {}),
     status: "new",
   };
+}
+
+/**
+ * A finding's title: the rule's help text, then " on " and the page. A help text that ends in a full stop
+ * (every `genie/*` rule's, and axe-core's `table-fake-caption`) loses it, so the title never reads
+ * "…contentinfo. on page.html".
+ */
+export function findingTitle(help: string, page: string): string {
+  return `${help.replace(/(?<!\.)\.$/, "")} on ${page}`;
 }
 
 /** The origin of a URL, with no trailing slash. */
@@ -383,9 +392,12 @@ function withStops(record: ScanRecord, n: number): ScanRecord {
  * 1. Walks first. They are a record of where focus went, not findings, so they go before any finding does.
  *    Every walk is cut to its first N stops, N the most that fits (found by halving the range), at least
  *    one; each dropped stop is counted in the walk's `stopsCut`.
- * 2. Then elements, from the end, least severe first (the needs-review items, then the findings from the
+ * 2. Then, on a `check`, the fixed elements listed under findings still open (`fixedElements`), from the last
+ *    finding up, every dropped one counted in `fixedCut`. They are a record of what is gone, not of what fails.
+ * 3. Then elements, from the end, least severe first (the needs-review items, then the findings from the
  *    last up), each kept to at least one element and every dropped one counted in `elementsCut`.
- * 3. If even that is too big, the page reads *not scanned*, and the walks lose their stops too.
+ * 4. If even that is too big, the page reads *not scanned*, and the walks lose their stops too. The counts of a
+ *    comparison go with the findings: `new`, `still` and `fixed` read 0, and `sincePrevious` reads not comparable.
  */
 export function fitToSize(record: ScanRecord, maxBytes: number): ScanRecord {
   let size = bytesOf(record);
@@ -408,6 +420,30 @@ export function fitToSize(record: ScanRecord, maxBytes: number): ScanRecord {
   }
   const fitted = structuredClone(record);
   keepStops(fitted, 1);
+  size = bytesOf(fitted);
+  if (size <= maxBytes) return fitted;
+  const withFixed = [...fitted.findings].reverse().filter((f) => (f.fixedElements?.length ?? 0) > 0);
+  const dropFixed = (finding: RecordFinding): number => {
+    const listed = finding.fixedElements ?? [];
+    let bytes = elementBytes(listed.pop());
+    // The `"fixedCut": n,` line is added the first time, and `"fixedElements": [],` goes with the last one.
+    if (finding.fixedCut === undefined) bytes -= 28;
+    if (listed.length === 0) {
+      delete finding.fixedElements;
+      bytes += 26;
+    }
+    finding.fixedCut = (finding.fixedCut ?? 0) + 1;
+    return bytes;
+  };
+  for (const finding of withFixed) {
+    while ((finding.fixedElements?.length ?? 0) > 0 && size > maxBytes) size -= dropFixed(finding);
+    if (size <= maxBytes) break;
+  }
+  // The running count is close, not exact: finish against the real size.
+  for (const finding of withFixed) {
+    if (bytesOf(fitted) <= maxBytes) break;
+    while ((finding.fixedElements?.length ?? 0) > 0 && bytesOf(fitted) > maxBytes) dropFixed(finding);
+  }
   size = bytesOf(fitted);
   if (size <= maxBytes) return fitted;
   const items: { elements: unknown[]; elementsCut?: number }[] = [
@@ -453,6 +489,14 @@ export function fitToSize(record: ScanRecord, maxBytes: number): ScanRecord {
     advice: 0,
     needsReview: 0,
     notScanned: fitted.pages.length,
+    // Counts of findings no longer listed would be read as this record's (issue 183).
+    ...(fitted.summary.new === undefined ? {} : { new: 0, still: 0, fixed: 0 }),
+    ...(fitted.summary.sincePrevious === undefined || fitted.summary.sincePrevious === null
+      ? {}
+      : {
+          sincePrevious: null,
+          sincePreviousReason: `nothing of this scan was kept, since its results were larger than the ${maxBytes} byte limit on scan.json`,
+        }),
   };
   fitted.exit = 1;
   return fitted;

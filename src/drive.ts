@@ -1,5 +1,5 @@
 /**
- * Runs a state's steps in the browser (spec 5.2: apply the state's options, load, run its steps). Each step
+ * Runs a state's steps in the browser: apply the state's options, load, run its steps (docs/ARCHITECTURE.md, *One scan, end to end*). Each step
  * of src/steps.ts becomes Playwright calls here, and only here:
  *
  * - a key is `keyboard.press`; `Tab to` presses Tab until focus is on the element, up to `--max-tabs` times;
@@ -25,7 +25,7 @@ import type { Locator, Page } from "playwright-core";
 import { formatStep, type Step, type Target } from "./steps.js";
 import { DEFAULT_MAX_TABS } from "./walk.js";
 
-/** How long the page is given to settle after a state's steps, in milliseconds (spec 5.2). */
+/** How long the page is given to settle after a state's steps, in milliseconds. */
 export const SETTLE_MS = 500;
 
 /** The longest one step waits for its element, in milliseconds, within what is left of the state's time. */
@@ -72,6 +72,15 @@ export function locate(page: Page, target: Target): Locator {
     : page.getByRole(target.role, { name: target.name, exact: true });
 }
 
+/**
+ * Whether Playwright refused the selector itself. It words that as `Unexpected token "x" while parsing css selector
+ * "...". Did you mean to CSS.escape it?`; any other failure on a CSS target (a navigation, a closed frame) is not
+ * the selector's fault.
+ */
+export function isSelectorSyntaxError(message: string): boolean {
+  return /\bwhile parsing css selector\b/.test(message);
+}
+
 /** Why a step failed, in this tool's words. */
 function reasonOf(error: unknown, step: Step, timeoutMs: number, page: Page): string {
   const seconds = Math.max(1, Math.round(timeoutMs / 1000));
@@ -88,20 +97,17 @@ function reasonOf(error: unknown, step: Step, timeoutMs: number, page: Page): st
       : `no such element was found, or it could not be clicked, within ${seconds} seconds`;
   }
   const target = "target" in step ? step.target : undefined;
-  if (target?.by === "css") return "the selector is not valid CSS";
+  if (target?.by === "css" && isSelectorSyntaxError(message)) return "the selector is not valid CSS";
   return "the browser could not do it";
 }
 
-/** Whether focus is on `locator`'s element (or one of them). */
-async function hasFocus(locator: Locator): Promise<boolean> {
-  // The function runs in the page, where `globalThis` is the window; this file's types have no DOM.
-  return locator.evaluateAll((elements) =>
-    elements.some(
-      (element) =>
-        element ===
-        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement,
-    ),
-  );
+/**
+ * Whether focus is on `locator`'s element (or one of them). Asked of the browser's own focus state, `:focus`, through
+ * Playwright's locator, which runs in its own world and goes into open shadow roots, as `getByRole` and `css=` do:
+ * not of `document.activeElement`, which stops at a shadow root's host and which a page can redefine.
+ */
+async function hasFocus(page: Page, locator: Locator): Promise<boolean> {
+  return (await locator.and(page.locator(":focus")).count()) > 0;
 }
 
 async function runOne(page: Page, step: Step, timeout: number, maxTabs: number): Promise<void> {
@@ -121,7 +127,7 @@ async function runOne(page: Page, step: Step, timeout: number, maxTabs: number):
     case "tabTo": {
       const locator = locate(page, step.target);
       for (let presses = 0; ; presses += 1) {
-        if (await hasFocus(locator)) return;
+        if (await hasFocus(page, locator)) return;
         if (presses >= maxTabs) {
           const error = new Error("tab limit");
           error.name = "TabLimit";

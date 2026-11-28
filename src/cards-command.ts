@@ -1,5 +1,5 @@
 /**
- * `a11y-genie cards [<scan>]` (spec 4.1, 7.2): writes `cards/<name>.md` into the scan folder, one card per finding,
+ * `a11y-genie cards [<scan>]`: writes `cards/<name>.md` into the scan folder, one card per finding,
  * worst first (src/cards.ts). It needs no browser and no network.
  *
  * `<scan>` is a scan folder, or the `scan.json` in it; the cards go into the folder that holds the `scan.json`. With

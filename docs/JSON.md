@@ -42,7 +42,7 @@ A finding is one rule on one page, with every element the rule hit on that page.
 | `id` | `<source>/<rule>@<page key>`. The key for cards, ignores and the rescan. |
 | `rule.source` | `axe` for axe-core's rules; `genie` for the product's own checks, so far `genie/no-landmarks`, `genie/click-on-non-control` and `genie/skip-link`; `manual` (the checklist) comes later. A `genie` finding has an empty `helpUrl` and carries the WCAG criteria it bears on. |
 | `rule.id` | The rule's id. Never empty: an axe-core result with no rule id is dropped, never reported. |
-| `rule.help`, `rule.helpUrl` | axe-core's `help` and `helpUrl`, as it gave them. |
+| `rule.help`, `rule.helpUrl` | axe-core's `help`, as it gave it, and the address of Deque's page about the rule, built from the rule's id and the installed axe-core's version (never taken from axe-core's result, which a page can make up); empty for a rule the installed axe-core does not have, and for a `genie` rule. |
 | `rule.wcag` | The WCAG success criteria in the rule's tags: `wcag143` is `1.4.3`, `wcag1410` is `1.4.10`. Level tags such as `wcag2aa` are left out. Empty for a best-practice rule. |
 | `kind` | `violation` or `advice`. Every axe-core violation is a `violation`, best-practice rules included. |
 | `impact` | `critical`, `serious`, `moderate` or `minor`, from axe-core. |
@@ -63,7 +63,7 @@ it cannot measure. The product's own checks have them too: `genie/click-on-non-c
 looks clickable but has no click handler of its own, since a handler further up the page may act on it, and
 `genie/focus-visible` lists an element whose focus changes too faintly to be sure of, or that it could not
 photograph (docs/ARCHITECTURE.md, *Focus visible*). They
-are never passes and never findings. Each is a *needs review* item: the same fields as a finding except
+are never counted as a pass and never as findings. Each is a *needs review* item: the same fields as a finding except
 `kind`, and each element has one more field.
 
 | Field | What it holds |
@@ -132,7 +132,7 @@ finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still val
 | `baseline` | On a `check` only: `path`, the `--baseline` as it was given; `startedAt`, when the baseline's scan began; `commit`, the baseline's own `target.commit`; and `notScanned`, each `{ page, state }` the baseline asked for and did not scan |
 | `limits` | The limits the page was held to: `pageSeconds` (60), `redirects` (10), `elementsPerFinding` (500), `excerptChars` (160), `scanJsonBytes` (52428800, 50 MB). docs/ARCHITECTURE.md, *Hostile pages*, says what each does |
 
-**One finding per rule per page.** A page is a URL, and the states of a page are merged into it (D6). A finding is one rule on one page, so
+**One finding per rule per page.** A page is a URL, and the states of a page are merged into it. A finding is one rule on one page, so
 its `id` is the same whatever the number of states; its elements are the elements any state found, each listed once and
 naming the states it was found in. Two elements are the same element when their axe-core `target` is the same. A merged
 finding keeps the wording (`help`, `fix`, an element's `html` and `failure`) of the first state that had it, and the
@@ -145,8 +145,11 @@ asked for in states of which none was scanned has no findings, and `notScanned` 
 
 **What was cut.** A finding lists at most 500 elements; `elementsCut` counts the rest. If `scan.json` would
 be larger than 50 MB, walks are cut first: every walk keeps its first N stops, N the most that fits and at least
-one, and `stopsCut` counts the rest. Walks are a record, not findings, so they go before any finding does. Then elements are dropped, least severe first and never the last one of a finding, and
-counted in `elementsCut` too. If even that is not enough, the page reads *not scanned* and says so. A
+one, and `stopsCut` counts the rest. Walks are a record, not findings, so they go before any finding does. On a
+`check`, the fixed elements listed under findings still open go next, from the last finding up, counted in
+`fixedCut`. Then elements are dropped, least severe first and never the last one of a finding, and
+counted in `elementsCut` too. If even that is not enough, the page reads *not scanned* and says so, and the counts
+of a comparison go with the findings: `summary.new`, `still` and `fixed` read `0`, and `sincePrevious` reads `null`. A
 limit reached never reads as nothing found.
 
 What an agent can rely on in major version 1: per finding `id`, `rule.source`, `rule.id`, `impact`, `kind`,
@@ -162,7 +165,7 @@ advice finding takes the rule's advice words where it has them (`genie/skip-link
 data: nothing from the page and nothing axe-core said goes into them. For a rule the table has no words for,
 `plain` is axe-core's `help` for the rule, and `fix` is axe-core's `failureSummary` for the finding's first
 element, on one line ("Fix any of the following:" then its messages, separated by semicolons); where axe-core
-gave none, it is the rule's `help` and `helpUrl`. A finding always has a fix. `title` is the `help` and the
+gave none, it is the rule's `help` and `helpUrl`. A finding always has a fix. `title` is the `help`, without a closing full stop, and the
 page. `status` is `new` until a scan is compared with an earlier one, then `new`, `still` or `fixed` (below).
 Each element's `failure` stays as
 axe-core, or the product's own check, wrote it, newlines included; `report.md` shows it under the element.
@@ -256,7 +259,11 @@ element is never in it. On a fixed finding, every element is a fixed one, and `e
 
 **Not scanned is never fixed.** An earlier element found in a state of its page that was not scanned this time is
 not read as fixed: it stays in `elements` with `status: "still"` and `unverified: true`, and its finding reads
-`still` with `unverified: true`. Such a run exits 1 anyway, since a page or state was not scanned.
+`still` with `unverified: true`. Such a run exits 1 anyway, since a page or state was not scanned. The impact counts
+in `summary` include a finding carried so, but the line `check` prints does not count it as found this time: it says
+`Found 1 problem on ..., worst first: ...` for what this run found, then `1 more still open, not checked this time.`
+(or `2 still open, not checked this time.` when this run found none). A finding still open is counted unverified
+this way even when the element cap cut every unseen element it carried: it keeps `unverified: true` and `elementsCut`.
 
 **Nor is a state the earlier scan did not scan read as new** (decided 2026-11-19: a state the baseline never
 scanned proves nothing, and failing a pull request on bugs that were always there is a false alarm). An element
@@ -293,19 +300,25 @@ check, unless the baseline is itself a `check` that already had the finding as f
 otherwise: a finding still open from the baseline never fails a check.
 
 **Plain `scan`'s `summary.sincePrevious`** is `{ new, fixed, startedAt }`: how many findings are new since the
-site's previous scan, how many of its findings are not found now, and when it began. Each finding's `status` is
+site's previous scan, how many of its open findings are not found now (a `check` record's findings already marked
+fixed are not counted again), and when it began. Each finding's `status` is
 `new` or `still` against it, and no fixed finding is listed. It is compared only when the two scans covered the
 same pages (by key), each in the same states, with the same `engine.tags`; otherwise `sincePrevious` is `null` and
-`sincePreviousReason` says why: `different pages, states or tags`, or `it cannot be read as a scan.json of this
-version`. With no previous scan, neither field is written. The previous scan is the newest folder under
-`<scans>/<origin key>/` (`--out` when given), a `check`'s included. `sincePrevious` changes nothing else: the exit
+`sincePreviousReason` says why: `different pages, states or tags`, `it cannot be read as a scan.json of this
+version`, or, when the size cap kept none of the scan's findings (*What was cut*, above), `nothing of this scan was
+kept, since its results were larger than the 52428800 byte limit on scan.json`. With no previous scan, neither field
+is written. The previous scan is the newest folder under `<scans>/<origin key>/` (`--out` when given), a `check`'s
+included, whose `target.origin` is this scan's; when that folder holds none, the folder of the old name is read too
+(see *Where a scan is written*). `sincePrevious` changes nothing else: the exit
 reads only the scan just run.
 
 **The earlier scan is untrusted input.** `--baseline` (a `scan.json`, or a scan folder holding one) and the previous
 scan are read the same way: at most 50 MB, the limit on `scan.json`; JSON, and nothing else; a `schema` of major
 version 1; valid against `schema/scan-1.json`, checked with the validator in `src/json-schema.ts` before any field
 is read; and no finding id twice. Only the fields this version knows are copied from it into the new record, an
-element's `html` cut to 160 characters again. Its text is printed only through `src/printable.ts`, and a refusal
+element's `html` cut to 160 characters again, every other text cut to 1,000 characters and every list to 100 items
+(`CARRIED_TEXT_CHARS`, `CARRIED_ITEMS` in `src/compare.ts`), and a rule's `helpUrl` built again from its id rather
+than copied. Its text is printed only through `src/printable.ts`, and a refusal
 names where the file failed the schema, never the value it held. A `--baseline` that fails any of these is a
 refusal (docs/EXIT-CODES.md); a previous scan that fails reads *not comparable*.
 
@@ -371,7 +384,7 @@ axe-core could not decide something; *What the page tried, and was stopped*, whe
 pop-ups or started downloads, with the first few quoted; and *What this scan cannot see*, the same fixed
 list in every report, last.
 
-- It never calls a site accessible, compliant or conformant and never says it passes WCAG. A page that was
+- It never tells you a site has no problems, or that it meets a standard: automated checks find some problems, not all of them. A page that was
   not scanned never reads as nothing found. A scan with no findings reads: `No problems found by these {rulesRun} rules on {pages}. Automated rules find only some
   problems; the checklist covers what they cannot see.` Both counts come from the record (`engine.rulesRun`,
   and the number of `pages`, written "this page" for one and "these 3 pages" for more; the header line reads "90 rules ran on this page" for one page and "90 rules ran on 3 pages" for more).
@@ -382,12 +395,27 @@ list in every report, last.
 ## Where a scan is written (`src/scans-folder.ts`)
 
 `<scans>/<origin key>/<start time>/scan.json` and `report.md`, outside the scanned project. The origin key is
-the host and port of the address asked for (`localhost-5173`); the start time is `2026-11-19T20-14-03Z`, with `-2`, `-3` added if two
+the scheme, `_`, then the host and the port of the address asked for: `http://localhost:5173` is
+`http_localhost-5173`, and `https://example.com` is `https_example.com` (no port when it is the scheme's own). A
+host that had to change to be one path part (`[::1]`, a trailing dot) adds `_` and the first 10 hex digits of the
+SHA-256 of the full origin, and so does a key over 100 characters, cut to fit, so two origins never share a key and
+every key is one path part on macOS, Linux and Windows. The start time is `2026-11-19T20-14-03Z`, with `-2`, `-3` added if two
 scans start in the same second. `<scans>` is, in this order: `--out`; the `A11Y_GENIE_SCANS_DIR` environment
 variable (tests set it to a temporary folder); then the per-user folder, `~/Library/Application Support/a11y-genie`
 on macOS, `$XDG_DATA_HOME/a11y-genie` or `~/.local/share/a11y-genie` on Linux, and
 `%LOCALAPPDATA%\a11y-genie` on Windows. `--format md,json` (the default) picks the reports; `scan.json` is
 always written, because every other file is made from it.
+
+Before this, the origin key was the host and port alone (`localhost-5173`), shared by `http` and `https`, and not
+cut. Nothing is written under that old name any more, but the last scan is still looked for in it: when the new
+folder holds no scan, the old one is read, and a scan in it is used only when its own `target.origin` is the origin
+scanned now; one that cannot be read is passed over, since it cannot say whose it is. So an `https` scan never reads
+an `http` scan as its last. The old name never holds `_`, so it is never a new key.
+
+A scan folder is written whole or not at all. Its files are written into `<origin key>/.unfinished-<start
+time>-<random>/`, which is renamed to the start time in one step when they are all written, and removed when a write
+fails. Only a crash part way through (the machine losing power) can leave an `.unfinished-` folder behind. It is never
+read as the last scan, since its name is not a start time, and it is safe to delete.
 
 `a11y-genie cards` adds `cards/<name>.md` to a scan folder: one card per finding still open, a Markdown file whose
 name is made from the finding's id (docs/ARCHITECTURE.md, *Cards*, has the card's shape and the name). A scan

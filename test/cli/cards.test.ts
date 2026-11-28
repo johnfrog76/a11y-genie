@@ -35,7 +35,7 @@ function fresh(): string {
 function scanFolder(
   page: string,
   root = fresh(),
-  site = "127.0.0.1-4173",
+  site = "http_127.0.0.1-4173",
   time = "2026-11-19T20-14-03Z",
 ): string {
   const folder = join(root, site, time);
@@ -142,9 +142,9 @@ describe("a11y-genie cards <scan>", () => {
 describe("a11y-genie cards, with no <scan>", () => {
   it("reads the latest scan of the only site in the scans folder", () => {
     const root = fresh();
-    scanFolder("contrast", root, "127.0.0.1-4173", "2026-11-19T20-14-03Z");
-    const latest = scanFolder("states", root, "127.0.0.1-4173", "2026-11-19T20-14-03Z-2");
-    mkdirSync(join(root, "127.0.0.1-4173", "not-a-scan"));
+    scanFolder("contrast", root, "http_127.0.0.1-4173", "2026-11-19T20-14-03Z");
+    const latest = scanFolder("states", root, "http_127.0.0.1-4173", "2026-11-19T20-14-03Z-2");
+    mkdirSync(join(root, "http_127.0.0.1-4173", "not-a-scan"));
     // A folder with no scan in it is not a site.
     mkdirSync(join(root, "empty-site"));
     const r = run([], root);
@@ -158,16 +158,30 @@ describe("a11y-genie cards, with no <scan>", () => {
 
   it("refuses when the scans folder holds more than one site, and the hint lists them", () => {
     const root = fresh();
-    scanFolder("contrast", root, "localhost-5173");
-    const other = scanFolder("states", root, "127.0.0.1-4173");
+    scanFolder("contrast", root, "http_localhost-5173");
+    const other = scanFolder("states", root, "http_127.0.0.1-4173");
     const r = run([], root);
     expectRefusal(
       r,
       /^Error: the scans folder holds scans of 2 sites, so cards cannot tell which one to read\.$/,
     );
     expect(r.stderr).toContain(`Hint: give the scan folder to read, such as a11y-genie cards "${other}".`);
-    expect(r.stderr).toContain("The sites: 127.0.0.1-4173, localhost-5173.");
+    expect(r.stderr).toContain("The sites: http_127.0.0.1-4173, http_localhost-5173.");
     expect(existsSync(join(other, "cards"))).toBe(false);
+  });
+
+  it("reads a site's folder of the old name, from before issue #162, only when no folder of the new name holds a scan", () => {
+    const root = fresh();
+    // The same site scanned before and after the folder's name changed is one site, and the new folder is read.
+    scanFolder("contrast", root, "127.0.0.1-4173", "2026-11-19T20-14-09Z");
+    const latest = scanFolder("states", root, "http_127.0.0.1-4173", "2026-11-19T20-14-03Z");
+    expect(run([], root).status).toBe(0);
+    expect(existsSync(join(latest, "cards"))).toBe(true);
+    // With only the old name, its scan is read.
+    const oldRoot = fresh();
+    const old = scanFolder("contrast", oldRoot, "127.0.0.1-4173");
+    expect(run([], oldRoot).status).toBe(0);
+    expect(existsSync(join(old, "cards"))).toBe(true);
   });
 
   it("refuses when the scans folder holds no scan", () => {

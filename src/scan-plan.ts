@@ -1,6 +1,6 @@
 /**
  * What a run scans: the pages, and the states of each, from the command line's `--states` flags or from the
- * `--config` file (spec 4.1, 5.1). Every refusal here comes before a browser is opened.
+ * `--config` file (docs/STEPS.md and docs/CONFIG.md). Every refusal here comes before a browser is opened.
  */
 
 import { readConfigFile } from "./config.js";
@@ -83,7 +83,7 @@ export function planScan(input: PlanInput): ScanPlan {
   const workflows = config.workflows.map((flow): WorkflowSpec => {
     if (flow.steps.length > MAX_FLOW_STEPS) {
       throw new Refusal(
-        `${printableLine(input.config ?? "")}: the workflow "${printableLine(flow.name).slice(0, 40)}" has ${flow.steps.length} steps, and a flow may have at most ${MAX_FLOW_STEPS}.`,
+        `${printableLine(input.config ?? "")}, line ${flow.line}: the workflow "${printableLine(flow.name).slice(0, 40)}" has ${flow.steps.length} steps, and a flow may have at most ${MAX_FLOW_STEPS}.`,
         "split it into workflows of their own.",
       );
     }

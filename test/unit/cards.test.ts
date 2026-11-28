@@ -20,9 +20,9 @@ import {
 } from "../helpers/goldens.js";
 import { controlsIn } from "../helpers/controls.js";
 
-// Cards are made from the record and nothing else (spec 7.2), so the golden cards are made here from the committed
+// Cards are made from the record and nothing else, so the golden cards are made here from the committed
 // golden scan.json files, with no browser. UPDATE_GOLDENS=1 rewrites them for review in the diff. The never-claim
-// rule (C16) reads every golden card, and every card made from a golden record, in test/unit/never-claim.test.ts.
+// rule reads every golden card, and every card made from a golden record, in test/unit/never-claim.test.ts.
 
 const cardsFolder = (page: string): string => `${GOLDEN_DIR}${page}/cards/`;
 
@@ -64,7 +64,7 @@ describe("the golden cards", () => {
   });
 });
 
-describe("a card's title, type and body (spec 7.2)", () => {
+describe("a card's title, type and body", () => {
   it("the title is the finding's title, and the type is Bug for a violation and Task for advice", () => {
     const record = readGoldenRecord("impact-mix");
     for (const [card, finding] of cardsOf(record).map((c, i) => [c, record.findings[i]] as const)) {
@@ -198,7 +198,7 @@ describe("a card's title, type and body (spec 7.2)", () => {
   });
 });
 
-describe("a card's file name (spec 8A.1)", () => {
+describe("a card's file name", () => {
   it("is the id, made safe, and 8 hex digits of its hash", () => {
     expect(cardFileName("axe/color-contrast@settings")).toMatch(
       /^axe-color-contrast-settings-[0-9a-f]{8}\.md$/,

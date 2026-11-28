@@ -11,7 +11,7 @@ import { testBrowserIsInstalled, guardContext } from "../helpers/browser-guard.j
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
 import { lapEndAsTested, readGoldenRecord } from "../helpers/goldens.js";
 
-// The keyboard walk (spec 6.5, src/walk.ts) over its fixture pages: the order Tab takes, through open shadow
+// The keyboard walk (docs/ARCHITECTURE.md, *The keyboard walk*) over its fixture pages: the order Tab takes, through open shadow
 // roots and same-origin frames, a positive tabindex first, hidden controls skipped, --max-tabs, a page that
 // lies about focus, a frame of another origin, and names kept as data. The walk over impact-mix.html matches
 // the walk in its golden scan.json. Skipped, and says so, where Chrome is not installed.
@@ -225,6 +225,17 @@ describe.skipIf(!hasBrowser)("the keyboard walk (skipped where the test browser 
       expect(attempted.flat()).toEqual([]);
       return record;
     }
+
+    it("walk-deep.html: siblings far down a page with no ids are each their own stop, and no trap is read", async () => {
+      const record = await scan("walk-deep.html");
+      const walk = record.pages[0]?.walks?.[0];
+      expect(walk?.end).not.toBe("cycled");
+      expect(walk?.stops.map((stop) => stop.name)).toEqual(["Before", "One", "Two", "Three", "After"]);
+      const targets = walk?.stops.map((stop) => JSON.stringify(stop.target)) ?? [];
+      expect(new Set(targets).size).toBe(targets.length);
+      for (const target of targets) expect(target.length).toBeLessThan(1200);
+      expect(record.findings.find((f) => f.rule.id === "keyboard-trap")).toBeUndefined();
+    });
 
     it("keeps one walk per state that was scanned, each from the top", async () => {
       const states = parseStateFlags(["sent: click button 'Send'", "gone: wait css '#nothing-here'"]);

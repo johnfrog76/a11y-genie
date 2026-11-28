@@ -1,5 +1,5 @@
 /**
- * Finding cards (spec 7.1, 7.2): one card per finding, which is one rule on one page with every element it hit
+ * Finding cards: one card per finding, which is one rule on one page with every element it hit
  * (D6). A card is made from the scan record and nothing else, so the same `scan.json` always gives the same cards,
  * and `report.md` can list them before `a11y-genie cards` has written them (src/report.ts).
  *
@@ -21,7 +21,7 @@ import { scanFolderName } from "./scans-folder.js";
 /** The folder in a scan folder that holds the cards. */
 export const CARDS_DIR = "cards";
 
-/** The longest a card's body may be, in UTF-16 code units, as PowerShell counts a string (spec 7.2). */
+/** The longest a card's body may be, in UTF-16 code units, as PowerShell counts a string. */
 export const CARD_BODY_LIMIT = 3500;
 
 /** The most elements a card lists; the rest are counted. */
@@ -59,13 +59,13 @@ export interface Card {
   body: string;
 }
 
-/** `Bug` for a violation, `Task` for advice (spec 7.2). */
+/** `Bug` for a violation, `Task` for advice. */
 export function cardType(kind: RecordFinding["kind"]): CardType {
   return kind === "advice" ? "Task" : "Bug";
 }
 
 /**
- * The card's file name, from its finding's id alone, so it is the same on every run (spec 8A.1): the id lowercased,
+ * The card's file name, from its finding's id alone, so it is the same on every run: the id lowercased,
  * each run of characters outside `[a-z0-9._-]` made one `-`, its ends trimmed of `.`, `_` and `-`, cut to 80, then
  * `-` and the first 8 hex digits of the id's SHA-256, and `.md`. `axe/color-contrast@settings` is
  * `axe-color-contrast-settings-<8 hex>.md`. The readable part alone would give two ids one name (`Settings` and
@@ -117,7 +117,7 @@ function ruleLine(finding: RecordFinding, record: ScanRecord): string {
     .map((criterion) => plainText(cut(criterionInWords(criterion), 200)).replace(/\.$/, ""));
   const more = rule.wcag.length - criteria.length;
   const words = criteria.join("; ") + (more > 0 ? `; and ${more} more` : "");
-  // Advice is never a WCAG failure (spec 6.4): its criteria are context, as report.md says.
+  // Advice is never a WCAG failure: its criteria are context, as report.md says.
   const wcag = finding.kind === "advice" ? "WCAG, as context only (advice, not a failure)" : "WCAG";
   return `**Rule:** ${named}, ${wcag} ${words}.`;
 }
@@ -167,7 +167,7 @@ function assemble(head: string[], blocks: string[], total: number, listed: numbe
   ].join("\n");
 }
 
-/** A card's body (spec 7.2), cut at `limit` before its fingerprint, which is always the last line. */
+/** A card's body, cut at `limit` before its fingerprint, which is always the last line. */
 export function cardBody(finding: RecordFinding, record: ScanRecord, limit = CARD_BODY_LIMIT): string {
   const head = [
     ruleLine(finding, record),

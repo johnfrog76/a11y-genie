@@ -1,4 +1,4 @@
-# The page has no landmarks: no banner, navigation, main or contentinfo. on no-landmarks.html
+# The page has no landmarks: no banner, navigation, main or contentinfo on no-landmarks.html
 
 **Type:** Bug
 
