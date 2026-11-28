@@ -83,7 +83,20 @@ describe("readScanFile", () => {
     expect(error).toBe(
       `--baseline is a scan.json of schema 2, and this version of A11y Genie reads schema 1 (1.x).`,
     );
-    expect(hint).toMatch(/^scan again with this version/);
+    expect(hint).toBe("scan again with this version, or run the version that wrote it.");
+  });
+
+  it("gives cards the same hint for another major version, with no word of a baseline", () => {
+    const path = file(JSON.stringify({ ...golden(), schema: "2.0" }));
+    try {
+      readScanFile(path, "the scan");
+      throw new Error("not refused");
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      expect(error.message).toMatch(/^the scan is a scan\.json of schema 2, /);
+      expect(error.hint).toBe("scan again with this version, or run the version that wrote it.");
+      expect(error.hint).not.toMatch(/baseline/);
+    }
   });
 
   it("refuses a record the schema does not hold, naming where and never the value", () => {
