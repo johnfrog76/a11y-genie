@@ -120,7 +120,7 @@ network.
 
 Once the cards are written, `cards` looks for ToolKit: it asks PowerShell (`pwsh`, else `powershell`) to run the
 package's `toolkit/handoff.ps1 -Probe`, and its last line says what that found, such as
-`ToolKit: found, tkNewPrompt in the Space 'widget'.` or `ToolKit: not found (no PowerShell on the PATH).`
+`ToolKit: found, tkNewPrompt in the Space 'widget'. Add --toolkit to file these cards there.` or `ToolKit: not found (no PowerShell on the PATH).`
 `--offline` does not look, and the line says so. A scan with no open findings writes no card and does not look.
 
 With `--toolkit`, `cards` also files each card in ToolKit, worst first, through ToolKit's own `NewPrompt`: one card

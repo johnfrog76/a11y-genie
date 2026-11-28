@@ -157,7 +157,9 @@ describe.runIf(process.platform !== "win32")("a11y-genie cards, and the ToolKit 
     const stub = stubShells({ pwsh: { found: '{"prefix":"tk","space":"widget","spaces":["widget"]}' } });
     const r = run([scanFolder("impact-mix")], fresh(), stub.dir);
     expect(r.status).toBe(0);
-    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe("ToolKit: found, tkNewPrompt in the Space 'widget'.");
+    expect(r.stdout.trimEnd().split("\n").at(-1)).toBe(
+      "ToolKit: found, tkNewPrompt in the Space 'widget'. Add --toolkit to file these cards there.",
+    );
     expect(stub.calls("pwsh")).toHaveLength(1);
   });
 
