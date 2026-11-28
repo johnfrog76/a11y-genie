@@ -11,7 +11,7 @@ import { bound, readCreated, UNKNOWN_CARD } from "../../src/toolkit-file.js";
 import { HANDOFF } from "../../src/toolkit-probe.js";
 import { builtCli } from "../helpers/built-cli.js";
 import { readGolden, readGoldenRecord } from "../helpers/goldens.js";
-import { type FilingAnswer, stubShells } from "../helpers/stub-shell.js";
+import { stubShells } from "../helpers/stub-shell.js";
 
 // `cards --toolkit`, with stub shells on the PATH: sh scripts that record each call and answer as told, so no
 // PowerShell starts and no ToolKit files anything. The Windows shells run in PR (b)'s Windows job.
