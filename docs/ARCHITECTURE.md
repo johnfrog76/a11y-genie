@@ -1085,7 +1085,9 @@ write it again later.
   validator for exactly the keywords `schema/scan-1.json` uses, and throws on any other, so the schema cannot
   outgrow it. The schema test runs it over every golden and over a record the browser test has just made, and
   `check` runs it over its baseline before it reads anything from it.
-- **Goldens.** `test/goldens/<page>/scan.json`, `report.md` and `report.html` for the golden fixture pages are written
+- **Goldens.** `test/goldens/<page>/scan.json`, `report.md` and `report.html` for the golden fixture pages
+  (`GOLDEN_PAGES` in `test/helpers/goldens.ts`; `everything.html` has one of each kind of result: a violation of
+  each impact, an own check that fires, advice and a needs-review item) are written
   by `test/browser/goldens.test.ts` in the real Chrome, after the port, the times and the versions of this
   tool, axe-core and the browser are replaced by fixed values (`test/helpers/goldens.ts`). The rule count is
   kept, so an axe-core upgrade shows in the diff. `test/goldens/check/report.html` is a `check` made with no
@@ -1095,7 +1097,7 @@ write it again later.
   the real Chrome with every request routed, and holds it to one request, the document's own, with nothing on the
   console (a style the content security policy refused would be logged there). A page that asks for a stylesheet,
   an image and an address shows each in the same list, so the check is seen to work. The same file scans the
-  impact-mix, `check` and empty reports with A11y Genie, in light, dark and at 320 px, and fails on any critical
+  everything, impact-mix, `check` and empty reports with A11y Genie, in light, dark and at 320 px, and fails on any critical
   or serious finding. `test/unit/html-report.test.ts` computes the hashes of the golden's inline style and script
   and holds the policy to them, and renders a record with hostile text in every field.
 
@@ -1198,8 +1200,12 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   not findings and get none. The cards are ordered by impact again, keeping the record's order within an impact,
   since the record is read from a file.
 - **Which scan.** `<scan>` is a scan folder, or the `scan.json` in it; the cards go into the folder that holds the
-  `scan.json`. With none, it reads the newest scan folder of the only site in the scans folder, and refuses when
-  the folder holds scans of more than one site, listing them (`--site` to choose one comes later). A site folder of
+  `scan.json`. With none, it reads the newest scan folder of the site `--site` names, or of the only site in the
+  scans folder, and refuses when the folder holds scans of more than one site and `--site` names none, listing
+  them by the origin each one's newest scan is of (`scanToRead` in `src/baseline.ts`, which `report` shares).
+  `--site` takes an origin, `http://localhost:5173`: its folder is found by the origin key, then by the old name,
+  whose scan is used only when it says it is of that origin, since the old name was shared by `http` and `https`.
+  `<scan>` and `--site` together are refused. A site folder of
   the old name, from before issue #162, counts only when no folder of the new name holds a scan, so a site scanned
   before and after that change is one site. The lookup reads
   the per-user scans folder (or `A11Y_GENIE_SCANS_DIR`) only: a scan written under `--out` is read by giving its
@@ -1214,6 +1220,14 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   golden `scan.json` with no browser, by `test/unit/cards.test.ts`; `UPDATE_GOLDENS=1` rewrites them on any test
   browser. The never-claim test reads every golden card, and every card made from a golden record, in its strict
   mode.
+
+## Reports again (`src/report-command.ts`)
+
+`a11y-genie report` writes `report.md` and `report.html` again from a stored `scan.json`, with the renderers of the
+version that runs it, into the scan folder, replacing what is there. It finds the scan as `cards` does (`<scan>`,
+`--site`, or the only site), reads `scan.json` as untrusted input, and never writes it: `scan.json` is the record
+the reports are made from, so `--format json` is refused. It scans nothing and starts no browser. The golden
+reports are what it writes from each golden `scan.json`, byte for byte (`test/cli/report.test.ts`).
 
 ## Looking for ToolKit (`toolkit/handoff.ps1`, `src/toolkit-probe.ts`, `src/toolkit-line.ts`)
 

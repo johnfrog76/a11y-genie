@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Fixture: one of each kind of result, for the report, card and HTML goldens (test/goldens/everything).
+  Must fire:     image-alt (critical), color-contrast (serious), heading-order (moderate), empty-heading (minor);
+                 genie/click-on-non-control (serious) on #save-div; genie/focus-visible on #no-ring;
+                 genie/skip-link as advice: the first link goes to an id that is not on the page;
+                 region (moderate), on that link, which sits outside every landmark
+  Needs review:  color-contrast, on the sentence over a gradient
+  Must not fire: any other rule
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Everything fixture</title>
+    <style>
+      #no-ring:focus { outline: none; }
+    </style>
+  </head>
+  <body style="background: #ffffff; color: #000000">
+    <!-- genie/skip-link (advice): a first link to an id the page does not have -->
+    <a href="#content">Skip to main content</a>
+    <header>
+      <nav aria-label="Site">
+        <a href="/one">One</a> <a href="/two">Two</a> <a href="/three">Three</a>
+        <a href="/four">Four</a> <a href="/five">Five</a> <a href="/six">Six</a>
+      </nav>
+    </header>
+    <main id="main">
+      <h1>Everything fixture</h1>
+      <!-- image-alt: an image with no alt attribute -->
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40" />
+      <!-- color-contrast: pale grey text on white -->
+      <p style="color: #9a9a9a; background: #ffffff">This sentence is pale grey on white.</p>
+      <!-- needs review: grey text over a gradient, whose contrast axe-core cannot measure -->
+      <p style="color: #777777; background-image: linear-gradient(#ffffff, #dddddd)">This sentence sits on a gradient.</p>
+      <!-- heading-order: an h3 straight after the h1 -->
+      <h3>Skipped a level</h3>
+      <!-- empty-heading: a heading with no text -->
+      <h2></h2>
+      <!-- genie/click-on-non-control: a div with an inline onclick, no role and no tabindex -->
+      <div id="save-div" onclick="this.textContent = 'Saved'">Save</div>
+      <!-- genie/focus-visible: a button whose focus outline is taken away, with nothing in its place -->
+      <p><button id="no-ring" type="button">Send</button></p>
+    </main>
+  </body>
+</html>

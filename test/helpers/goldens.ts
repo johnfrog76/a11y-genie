@@ -8,7 +8,10 @@ import { TEST_LAP_END } from "./test-browser.js";
 /** `test/goldens/<fixture page, without .html>/scan.json`, `report.md` and `report.html`. */
 export const GOLDEN_DIR = fileURLToPath(new URL("../goldens/", import.meta.url));
 
-/** The pages the goldens cover: the four first ones in a fixed order, then `no-landmarks`. */
+/**
+ * The pages the goldens cover: the four first ones in a fixed order, then `no-landmarks`, `states`, and
+ * `everything`, one of each kind of result.
+ */
 export const GOLDEN_PAGES = [
   "clean",
   "contrast",
@@ -16,6 +19,7 @@ export const GOLDEN_PAGES = [
   "impact-mix",
   "no-landmarks",
   "states",
+  "everything",
 ] as const;
 
 /**

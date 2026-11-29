@@ -33,16 +33,22 @@ function fresh(): string {
   return folder;
 }
 
-/** A scan folder holding the golden `page`'s scan.json, at `<root>/<site>/<time>/`. */
+/**
+ * A scan folder holding the golden `page`'s scan.json, at `<root>/<site>/<time>/`. With `origin`, the record says it
+ * is of that origin (the goldens all say `http://127.0.0.1:0000`).
+ */
 function scanFolder(
   page: string,
   root = fresh(),
   site = "http_127.0.0.1-4173",
   time = "2026-11-19T20-14-03Z",
+  origin?: string,
 ): string {
   const folder = join(root, site, time);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "scan.json"), readGolden(page, "scan.json"));
+  const record = JSON.parse(readGolden(page, "scan.json")) as { target: { origin: string } };
+  if (origin !== undefined) record.target.origin = origin;
+  writeFileSync(join(folder, "scan.json"), JSON.stringify(record));
   return folder;
 }
 
@@ -213,15 +219,17 @@ describe("a11y-genie cards, with no <scan>", () => {
 
   it("refuses when the scans folder holds more than one site, and the hint lists them", () => {
     const root = fresh();
-    scanFolder("contrast", root, "http_localhost-5173");
-    const other = scanFolder("states", root, "http_127.0.0.1-4173");
+    scanFolder("contrast", root, "http_localhost-5173", undefined, "http://localhost:5173");
+    const other = scanFolder("states", root, "http_127.0.0.1-4173", undefined, "http://127.0.0.1:4173");
     const r = run([], root);
     expectRefusal(
       r,
       /^Error: the scans folder holds scans of 2 sites, so cards cannot tell which one to read\.$/,
     );
-    expect(r.stderr).toContain(`Hint: give the scan folder to read, such as a11y-genie cards "${other}".`);
-    expect(r.stderr).toContain("The sites: http_127.0.0.1-4173, http_localhost-5173.");
+    expect(r.stderr).toContain(
+      `Hint: name one with --site <origin>, or give the scan folder to read, such as a11y-genie cards "${other}".`,
+    );
+    expect(r.stderr).toContain("The sites: http://127.0.0.1:4173, http://localhost:5173.");
     expect(existsSync(join(other, "cards"))).toBe(false);
   });
 
@@ -242,13 +250,19 @@ describe("a11y-genie cards, with no <scan>", () => {
   it(`names ${SITES_NAMED} sites in the hint, then counts the rest`, () => {
     const root = fresh();
     const sites = ["http_a-1", "http_b-2", "http_c-3", "http_d-4", "http_e-5"];
-    for (const site of sites) scanFolder("contrast", root, site);
+    for (const site of sites) {
+      const [host, port] = site.slice("http_".length).split("-");
+      scanFolder("contrast", root, site, undefined, `http://${host}:${port}`);
+    }
     const r = run([], root);
     expectRefusal(
       r,
       /^Error: the scans folder holds scans of 5 sites, so cards cannot tell which one to read\.$/,
     );
-    const named = sites.slice(0, SITES_NAMED).join(", ");
+    const named = sites
+      .slice(0, SITES_NAMED)
+      .map((site) => `http://${site.slice("http_".length).replace("-", ":")}`)
+      .join(", ");
     expect(r.stderr).toContain(`The sites: ${named}, and ${sites.length - SITES_NAMED} more.`);
   });
 
@@ -259,11 +273,69 @@ describe("a11y-genie cards, with no <scan>", () => {
   });
 });
 
+describe("a11y-genie cards --site", () => {
+  it("reads the latest scan of the site it names, among several", () => {
+    const root = fresh();
+    scanFolder("contrast", root, "http_localhost-5173", "2026-11-19T20-14-03Z", "http://localhost:5173");
+    const latest = scanFolder(
+      "states",
+      root,
+      "http_localhost-5173",
+      "2026-11-19T20-14-09Z",
+      "http://localhost:5173",
+    );
+    const other = scanFolder("impact-mix", root, "http_127.0.0.1-4173", undefined, "http://127.0.0.1:4173");
+    const r = run(["--site", "http://localhost:5173/"], root);
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(existsSync(join(latest, "cards"))).toBe(true);
+    expect(existsSync(join(other, "cards"))).toBe(false);
+  });
+
+  it("reads a scan of the old folder name only when it says it is of that origin", () => {
+    const root = fresh();
+    const https = scanFolder("contrast", root, "localhost-5173", undefined, "https://localhost:5173");
+    expectRefusal(
+      run(["--site", "http://localhost:5173"], root),
+      /^Error: there is no scan of http:\/\/localhost:5173 /,
+    );
+    expect(existsSync(join(https, "cards"))).toBe(false);
+    expect(run(["--site", "https://localhost:5173"], root).status).toBe(0);
+    expect(existsSync(join(https, "cards"))).toBe(true);
+  });
+
+  it("refuses a site with no scan, and lists the sites there are", () => {
+    const root = fresh();
+    scanFolder("contrast", root, "http_localhost-5173", undefined, "http://localhost:5173");
+    const r = run(["--site", "http://example.com"], root);
+    expectRefusal(
+      r,
+      /^Error: there is no scan of http:\/\/example\.com in the scans folder for cards to read\.$/,
+    );
+    expect(r.stderr).toContain("Hint: the sites with scans: http://localhost:5173.");
+    expectRefusal(run(["--site", "http://example.com"], fresh()), /^Error: there is no scan of /);
+  });
+
+  it("refuses a value that is not an origin, and a scan folder with it", () => {
+    const folder = scanFolder("contrast");
+    expectRefusal(
+      run(["--site", "localhost:5173"]),
+      /^Error: --site is a site's origin, such as http:\/\/localhost:5173, and got: "localhost:5173"$/,
+    );
+    expectRefusal(run(["--site", "file:///etc"]), /^Error: --site is a site's origin/);
+    expectRefusal(
+      run([folder, "--site", "http://localhost:5173"]),
+      /^Error: cards takes a scan folder or --site, and got both\.$/,
+    );
+    expect(existsSync(join(folder, "cards"))).toBe(false);
+  });
+});
+
 describe("a11y-genie --help", () => {
   it("lists cards with the commands that work, not with those still coming", () => {
     const help = spawnSync(process.execPath, [cli, "--help"], { encoding: "utf8" }).stdout;
     const coming = help.indexOf("Commands (coming");
-    expect(help.indexOf("  a11y-genie cards [<scan>]")).toBeGreaterThan(0);
+    expect(help.indexOf("  a11y-genie cards [<scan>")).toBeGreaterThan(0);
     expect(help.indexOf("\n  cards      ")).toBeGreaterThan(0);
     expect(help.indexOf("\n  cards      ")).toBeLessThan(coming);
     expect(help.slice(coming)).not.toContain("cards");

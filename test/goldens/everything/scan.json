@@ -1,0 +1,462 @@
+{
+  "schema": "1.10",
+  "tool": {
+    "name": "a11y-genie",
+    "version": "0.0.0"
+  },
+  "command": "scan",
+  "exit": 1,
+  "engine": {
+    "axeCore": "0.0.0",
+    "browser": "chrome 0.0.0.0",
+    "fallback": false,
+    "tags": null,
+    "rulesRun": 90
+  },
+  "target": {
+    "origin": "http://127.0.0.1:0000",
+    "commit": null
+  },
+  "startedAt": "2000-01-01T00:00:00Z",
+  "finishedAt": "2000-01-01T00:00:00Z",
+  "pages": [
+    {
+      "key": "everything.html",
+      "url": "http://127.0.0.1:0000/everything.html",
+      "requestedUrl": "http://127.0.0.1:0000/everything.html",
+      "redirects": 0,
+      "states": [
+        "default"
+      ],
+      "notScanned": [],
+      "stopped": [],
+      "walks": [
+        {
+          "state": "default",
+          "stops": [
+            {
+              "index": 1,
+              "selector": "html > body > a",
+              "target": [
+                "html > body > a"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Skip to main content",
+              "focusVisible": true
+            },
+            {
+              "index": 2,
+              "selector": "html > body > header > nav > a:nth-of-type(1)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(1)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "One",
+              "focusVisible": true
+            },
+            {
+              "index": 3,
+              "selector": "html > body > header > nav > a:nth-of-type(2)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(2)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Two",
+              "focusVisible": true
+            },
+            {
+              "index": 4,
+              "selector": "html > body > header > nav > a:nth-of-type(3)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(3)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Three",
+              "focusVisible": true
+            },
+            {
+              "index": 5,
+              "selector": "html > body > header > nav > a:nth-of-type(4)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(4)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Four",
+              "focusVisible": true
+            },
+            {
+              "index": 6,
+              "selector": "html > body > header > nav > a:nth-of-type(5)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(5)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Five",
+              "focusVisible": true
+            },
+            {
+              "index": 7,
+              "selector": "html > body > header > nav > a:nth-of-type(6)",
+              "target": [
+                "html > body > header > nav > a:nth-of-type(6)"
+              ],
+              "tag": "a",
+              "role": "link",
+              "name": "Six",
+              "focusVisible": true
+            },
+            {
+              "index": 8,
+              "selector": "#no-ring",
+              "target": [
+                "#no-ring"
+              ],
+              "tag": "button",
+              "role": "button",
+              "name": "Send",
+              "focusVisible": true
+            }
+          ],
+          "end": "wrapped",
+          "tabs": 9,
+          "maxTabs": 200
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "critical": 1,
+    "serious": 3,
+    "moderate": 2,
+    "minor": 1,
+    "advice": 1,
+    "needsReview": 1,
+    "notScanned": 0
+  },
+  "findings": [
+    {
+      "id": "axe/image-alt@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "image-alt",
+        "help": "Images must have alternative text",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/image-alt?application=playwright",
+        "wcag": [
+          "1.1.1"
+        ]
+      },
+      "kind": "violation",
+      "impact": "critical",
+      "page": "everything.html",
+      "title": "Images must have alternative text on everything.html",
+      "plain": "An image has no text alternative, so a person who cannot see it hears nothing about it from a screen reader, or only its file name.",
+      "fix": "Add an alt attribute that says what the image shows or what it is for. If it is only decoration, use alt=\"\" so that screen readers skip it.",
+      "elements": [
+        {
+          "selector": "img",
+          "target": [
+            "img"
+          ],
+          "html": "<img src=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\" width=\"40\" height=\"40\">",
+          "failure": "Fix any of the following:\n  Element does not have an alt attribute\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\"",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "genie/click-on-non-control@everything.html",
+      "rule": {
+        "source": "genie",
+        "id": "click-on-non-control",
+        "help": "An element reacts to a click, but it is not a control: a keyboard cannot reach it and a screen reader does not name it.",
+        "helpUrl": "",
+        "wcag": [
+          "2.1.1",
+          "4.1.2"
+        ]
+      },
+      "kind": "violation",
+      "impact": "serious",
+      "page": "everything.html",
+      "title": "An element reacts to a click, but it is not a control: a keyboard cannot reach it and a screen reader does not name it on everything.html",
+      "plain": "Something reacts to a click but is not a button or a link, so a keyboard cannot reach it and a screen reader does not say it can be pressed.",
+      "fix": "Make it a button element with the same handler and the same text, or a link if it goes to another page.",
+      "elements": [
+        {
+          "selector": "#save-div",
+          "target": [
+            "#save-div"
+          ],
+          "html": "<div id=\"save-div\" onclick=\"this.textContent = 'Saved'\">Save</div>",
+          "failure": "Fix all of the following:\n  The element reacts to a click, but it has no control's role and cannot take keyboard focus. Make it a <button> with the same handler and the same text. If it must stay as it is, give it role=\"button\" and tabindex=\"0\", and run the same handler on Enter and Space.",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "axe/color-contrast@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "color-contrast",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/color-contrast?application=playwright",
+        "wcag": [
+          "1.4.3"
+        ]
+      },
+      "kind": "violation",
+      "impact": "serious",
+      "page": "everything.html",
+      "title": "Elements must meet minimum color contrast ratio thresholds on everything.html",
+      "plain": "Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.",
+      "fix": "Darken the text or lighten its background, or the other way round, until the contrast ratio is at least 4.5 to 1, or 3 to 1 for large text.",
+      "elements": [
+        {
+          "selector": "p:nth-child(3)",
+          "target": [
+            "p:nth-child(3)"
+          ],
+          "html": "<p style=\"color: #9a9a9a; background: #ffffff\">This sentence is pale grey on white.</p>",
+          "failure": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #9a9a9a, background color: #ffffff, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "colorPair": {
+            "foreground": "#9a9a9a",
+            "background": "#ffffff",
+            "ratio": 2.81,
+            "required": 4.5,
+            "fontSize": "12.0pt (16px)",
+            "fontWeight": "normal"
+          },
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "genie/focus-visible@everything.html",
+      "rule": {
+        "source": "genie",
+        "id": "focus-visible",
+        "help": "Keyboard focus moves to this element, and nothing about it changes on screen.",
+        "helpUrl": "",
+        "wcag": [
+          "2.4.7"
+        ]
+      },
+      "kind": "violation",
+      "impact": "serious",
+      "page": "everything.html",
+      "title": "Keyboard focus moves to this element, and nothing about it changes on screen on everything.html",
+      "plain": "When the Tab key moves focus to this element, nothing about it changes on screen, so a person using a keyboard cannot see where they are on the page or what Enter will press.",
+      "fix": "Give it a focus style that can be seen: do not remove the outline with outline: none unless something takes its place, such as an outline or a box-shadow ring in :focus-visible. If the page shows focus somewhere else, such as a highlight on another element, check it by hand.",
+      "elements": [
+        {
+          "selector": "#no-ring",
+          "target": [
+            "#no-ring"
+          ],
+          "html": "<button id=\"no-ring\" type=\"button\">Send</button>",
+          "failure": "Fix all of the following:\n  Focus produced no visible change: Tab moved focus here, and neither its outline, box-shadow, border, background and text-decoration nor a screenshot of it changed.",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "axe/heading-order@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "heading-order",
+        "help": "Heading levels should only increase by one",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/heading-order?application=playwright",
+        "wcag": []
+      },
+      "kind": "violation",
+      "impact": "moderate",
+      "page": "everything.html",
+      "title": "Heading levels should only increase by one on everything.html",
+      "plain": "A heading skips a level, such as an h2 followed by an h4, so a person who reads the page's outline through its headings finds a gap in the outline.",
+      "fix": "Go down one level at a time: under an h2 comes an h3. To change how a heading looks, use CSS, not another level.",
+      "elements": [
+        {
+          "selector": "h3",
+          "target": [
+            "h3"
+          ],
+          "html": "<h3>Skipped a level</h3>",
+          "failure": "Fix any of the following:\n  Heading order invalid",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "axe/region@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "region",
+        "help": "All page content should be contained by landmarks",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/region?application=playwright",
+        "wcag": []
+      },
+      "kind": "violation",
+      "impact": "moderate",
+      "page": "everything.html",
+      "title": "All page content should be contained by landmarks on everything.html",
+      "plain": "Some content sits outside every landmark, so a screen-reader user who moves through the page by its landmarks can miss it.",
+      "fix": "Put all of the page's content inside landmarks: header, nav, main, aside or footer. Content that belongs to none of the others goes in main.",
+      "elements": [
+        {
+          "selector": "a[href$=\"#content\"]",
+          "target": [
+            "a[href$=\"#content\"]"
+          ],
+          "html": "<a href=\"#content\">Skip to main content</a>",
+          "failure": "Fix any of the following:\n  Some page content is not contained by landmarks",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "axe/empty-heading@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "empty-heading",
+        "help": "Headings should not be empty",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/empty-heading?application=playwright",
+        "wcag": []
+      },
+      "kind": "violation",
+      "impact": "minor",
+      "page": "everything.html",
+      "title": "Headings should not be empty on everything.html",
+      "plain": "A heading has no text. A screen reader still announces it as a heading, so a person moving through the page by its headings lands on an empty one.",
+      "fix": "Give the heading text that names the section after it, or, if it is there only for its look, make it something other than a heading.",
+      "elements": [
+        {
+          "selector": "h2",
+          "target": [
+            "h2"
+          ],
+          "html": "<h2></h2>",
+          "failure": "Fix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    },
+    {
+      "id": "genie/skip-link@everything.html",
+      "rule": {
+        "source": "genie",
+        "id": "skip-link",
+        "help": "The page has no skip link among its first three tabbable elements.",
+        "helpUrl": "",
+        "wcag": [
+          "2.4.1"
+        ]
+      },
+      "kind": "advice",
+      "impact": "minor",
+      "page": "everything.html",
+      "title": "The page has no skip link among its first three tabbable elements on everything.html",
+      "plain": "The page has no skip link. Its landmarks or headings let a screen-reader user jump past the navigation, but someone using only a keyboard still has to tab through it.",
+      "fix": "Make the first thing on the page a link to the main content, such as href=\"#main\" with id=\"main\" on the main element, shown when it gets focus.",
+      "elements": [
+        {
+          "selector": "body",
+          "target": [
+            "body"
+          ],
+          "html": "<body style=\"background: #ffffff; color: #000000\">",
+          "failure": "Fix all of the following:\n  No skip link. Its landmarks or headings let a screen-reader user jump past the navigation; a skip link does the same for someone using only a keyboard. Add a link to #main as the first thing on the page, shown when it gets focus.",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "status": "new"
+    }
+  ],
+  "needsReview": [
+    {
+      "id": "axe/color-contrast@everything.html",
+      "rule": {
+        "source": "axe",
+        "id": "color-contrast",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "helpUrl": "https://dequeuniversity.com/rules/axe/0.0/color-contrast?application=playwright",
+        "wcag": [
+          "1.4.3"
+        ]
+      },
+      "impact": "serious",
+      "elements": [
+        {
+          "selector": "p:nth-child(4)",
+          "target": [
+            "p:nth-child(4)"
+          ],
+          "html": "<p style=\"color: #777777; background-image: linear-gradient(#ffffff, #dddddd)\">This sentence sits on a gradient.</p>",
+          "failure": "Fix any of the following:\n  Element's background color could not be determined due to a background gradient",
+          "reason": "Element's background color could not be determined due to a background gradient",
+          "states": [
+            "default"
+          ]
+        }
+      ],
+      "page": "everything.html"
+    }
+  ],
+  "ignored": [],
+  "workflows": [],
+  "checklist": null,
+  "cannotSee": [
+    "Whether focus follows the reading order when you press Tab (WCAG 2.4.3).",
+    "Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).",
+    "A focus indicator drawn away from the element (outside it, its two nearest ancestors' styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).",
+    "Whether every image's alternative text says what the image is for (WCAG 1.1.1).",
+    "Whether headings and labels describe what follows them (WCAG 2.4.6).",
+    "Whether anything is shown by colour alone (WCAG 1.4.1).",
+    "Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).",
+    "Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).",
+    "Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).",
+    "Whether video and audio have captions or a transcript (WCAG 1.2.2, 1.2.3).",
+    "Whether moving content pauses, and whether motion respects the reduced-motion setting (WCAG 2.2.2).",
+    "Whether a person using a real screen reader can finish the page's main task (WCAG 4.1.2)."
+  ],
+  "limits": {
+    "pageSeconds": 60,
+    "redirects": 10,
+    "elementsPerFinding": 500,
+    "excerptChars": 160,
+    "scanJsonBytes": 52428800
+  },
+  "options": {
+    "failOn": "minor",
+    "sameOrigin": false,
+    "offline": false
+  }
+}

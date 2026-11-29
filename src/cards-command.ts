@@ -3,8 +3,8 @@
  * worst first (src/cards.ts). It needs no browser and no network.
  *
  * `<scan>` is a scan folder, or the `scan.json` in it; the cards go into the folder that holds the `scan.json`. With
- * none, it reads the latest scan of the only site in the scans folder, and refuses when the folder holds more than
- * one site. The `scan.json` is a file this run did not write, so it is read as `check --baseline` reads one
+ * none, it reads the latest scan of the site `--site` names, or of the only site in the scans folder, and refuses
+ * when the folder holds more than one site (src/baseline.ts, `scanToRead`). The `scan.json` is a file this run did not write, so it is read as `check --baseline` reads one
  * (src/baseline.ts): held to its size limit, parsed as JSON only and checked against the schema before a field is
  * read. Exit 0 on success, 2 on a refusal, with nothing written.
  *
@@ -19,7 +19,7 @@
 
 import { mkdirSync, readSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { latestScanOfOnlySite, readScanFile } from "./baseline.js";
+import { readScanFile, scanToRead } from "./baseline.js";
 import { type Card, cardFile, cardsOf, CARDS_DIR } from "./cards.js";
 import { filedEntry, type LedgerEntry, ledgerPath, readLedger, writeLedger } from "./filed-ledger.js";
 import { printable, printableLine } from "./printable.js";
@@ -35,6 +35,7 @@ const UNWRITABLE = ["EACCES", "EPERM", "ENOENT", "ENOTDIR", "EROFS", "ENOSPC", "
 
 export const CARDS_FLAGS = {
   offline: { type: "boolean" },
+  site: { type: "string" },
   toolkit: { type: "boolean" },
   yes: { type: "boolean" },
   refile: { type: "boolean" },
@@ -130,7 +131,7 @@ export function cardsCommand(args: string[], helpHint: string, asker: Asker = TE
   }
 
   const given = positionals[0];
-  const path = given === undefined || given === "" ? latestScanOfOnlySite(defaultScansDir(), "cards") : given;
+  const path = scanToRead(given, values.site as string | undefined, defaultScansDir(), "cards");
   const record = readScanFile(path, "the scan");
   const folder = statSync(path).isDirectory() ? path : dirname(path);
   const cards = cardsOf(record);

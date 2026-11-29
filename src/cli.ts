@@ -8,6 +8,7 @@ import { printableLine } from "./printable.js";
 import { usePrivateTemp } from "./private-temp.js";
 import { narrateCommand } from "./narrate-command.js";
 import { promptCommand } from "./prompt-command.js";
+import { reportCommand } from "./report-command.js";
 import { Refusal, reportFailure } from "./refusal.js";
 import { rulesCommand } from "./rules-command.js";
 import { scanCommand } from "./scan-command.js";
@@ -33,8 +34,10 @@ Usage:
                   [--fail-on <impact>] [--same-origin] [--offline] [--timeout <seconds>]
                   [--max-tabs <n>] [--storage-state <file>] [--commit <sha>]
   a11y-genie check --baseline <scan> [<url>] [scan's flags]
-  a11y-genie cards [<scan>] [--offline]
-  a11y-genie cards [<scan>] --toolkit [--yes] [--refile] [--toolkit-prefix <p>] [--toolkit-space <s>]
+  a11y-genie cards [<scan> | --site <origin>] [--offline]
+  a11y-genie cards [<scan> | --site <origin>] --toolkit [--yes] [--refile]
+                  [--toolkit-prefix <p>] [--toolkit-space <s>]
+  a11y-genie report [<scan> | --site <origin>] [--format md,html]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -54,7 +57,8 @@ Flags:
   --json             print scan.json on stdout; everything else goes to stderr
   --out <folder>     where the scan folder goes; default is the per-user scans folder
   --format           which files to write, comma-separated: md (report.md), json (scan.json alone)
-                     and html (report.html, one file that opens from disk); default md,json,html.
+                     and html (report.html, one file that opens from disk); default md,json,html. For
+                     report: md and html only, default both
                      scan.json is always written
   --browser-channel  which browser to launch: chrome (the default) or msedge, installed on this machine,
                      or chromium, Playwright's own, downloaded once if it is not there yet
@@ -75,6 +79,8 @@ Flags:
                      look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
+  --site <origin>    cards and report: read the latest scan of this site, such as http://localhost:5173,
+                     instead of naming a scan folder
   --toolkit          cards only: also file each card in ToolKit, through its own NewPrompt, worst first.
                      It asks once before filing, and files nothing already filed in that Space
   --yes              cards --toolkit: file without asking (needed when there is no terminal)
@@ -113,11 +119,15 @@ Commands:
              card has a title, a type (Bug for a violation, Task for advice), the rule, the fix and the
              elements, quoted from the page, in a body of at most 3,500 characters that ends with the line
              a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it, the latest scan
-             of the only site in the scans folder. Then it looks for ToolKit, by asking PowerShell, and its
-             last line says what it found. With --toolkit, it files each card in ToolKit too, and
-             filed.json, beside the scan folders, remembers each one. It needs no browser and no network.
-             Exit 0. Exit 2: a refusal, and nothing is written or filed. Exit 4: ToolKit refused a card
-             after others were filed.
+             of the site --site names, or of the only site in the scans folder. Then it looks for ToolKit,
+             by asking PowerShell, and its last line says what it found. With --toolkit, it files each card
+             in ToolKit too, and filed.json, beside the scan folders, remembers each one. It needs no
+             browser and no network. Exit 0. Exit 2: a refusal, and nothing is written or filed. Exit 4:
+             ToolKit refused a card after others were filed.
+
+  report     write report.md and report.html again, in the scan folder, from its scan.json, with this
+             version of A11y Genie: no browser, no network, nothing scanned. <scan> and --site are as for
+             cards. scan.json is never written again. Exit 0. Exit 2: a refusal, and nothing is written.
 
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;
@@ -134,7 +144,6 @@ written), 3 something unexpected, 129 terminal closed, 130 Ctrl-C, 143 kill. Adv
 Commands (coming, none works yet):
   checklist  the questions a scan cannot answer
   ignore     set a finding aside, with a reason and a date
-  report     write a report again from a stored scan
 `;
 
 const HELP_HINT = "run a11y-genie --help to see what exists so far.";
@@ -162,6 +171,7 @@ async function main(args: string[]): Promise<void> {
   if (args[0] === "check") return checkCommand(args.slice(1), HELP_HINT);
   if (args[0] === "narrate") return narrateCommand(args.slice(1), HELP_HINT);
   if (args[0] === "cards") return cardsCommand(args.slice(1), HELP_HINT);
+  if (args[0] === "report") return reportCommand(args.slice(1), HELP_HINT);
   if (args[0] === "rules") return rulesCommand(args.slice(1), HELP_HINT);
   if (args[0] === "prompt") return promptCommand(args.slice(1), HELP_HINT);
   throw new Refusal(`unknown command or flag: ${printableLine(args[0] ?? "").slice(0, 80)}`, HELP_HINT);
