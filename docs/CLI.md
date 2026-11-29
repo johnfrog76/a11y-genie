@@ -216,7 +216,8 @@ With no terminal, `checklist` takes the answers from `--answers <file>`, the sam
 asks nothing; without `--answers`, it refuses. In an `--answers` file, `scan` and each answer's `date` may be left
 out: the answers are then about the scan named, and dated the day they are read. An answer for a page the scan does
 not have, an item the checklist does not have, the same item twice, or a Fail with no note is refused, and nothing
-is written.
+is written. The file replaces every answer already saved in `checklist.json`, those given at a terminal included,
+even for pages the file does not name; the run's last line says how many earlier answers it replaced.
 
 Exit 0, with Fails or without, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 
@@ -279,7 +280,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report, ignore, checklist |
 | `--reason` | one line, at most 500 characters | none, required to set a finding aside | Why the finding is set aside, for whoever reads the report | ignore |
 | `--remove` | none | off | Take an ignore back | ignore |
-| `--answers` | a file, the JSON `checklist.json` holds | none: asks at the terminal | Take the checklist's answers from this file, and ask nothing; needed with no terminal | checklist |
+| `--answers` | a file, the JSON `checklist.json` holds | none: asks at the terminal | Take the checklist's answers from this file, and ask nothing; needed with no terminal. It replaces every answer already saved | checklist |
 | `--toolkit` | none | off | Also file each card in ToolKit, through its own `NewPrompt`, worst first; it asks once, and files nothing already on `filed.json` for that Space | cards |
 | `--yes` | none | off | With `--toolkit`: file without asking. Needed when there is no terminal | cards |
 | `--refile` | none | off | With `--toolkit`: file again the cards already filed in that Space | cards |

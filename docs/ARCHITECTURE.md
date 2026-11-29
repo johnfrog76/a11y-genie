@@ -1297,7 +1297,7 @@ answers with the scan.
   everything else is pure, so a later caller can give answers another way. The answers are saved after each page is
   finished, so Ctrl-C (exit 130, through `src/interrupt.ts`) or the end of input keeps every page already
   answered, and the next run offers each earlier answer back. The reports are written again only when the last
-  page is done. With no terminal, `--answers <file>` gives the answers, and nothing is asked.
+  page is done. With no terminal, `--answers <file>` gives the answers, and nothing is asked; the file replaces every answer already saved, and the run says how many (#261).
 - **Tests.** `test/unit/checklist.test.ts` (the items, every refusal of a file, a Fail as a finding and a card,
   asking with an `Asker` of the test's own, saving page by page); `test/cli/checklist.test.ts` (a scripted answer
   file gives the golden reports in `test/goldens/checklist/`, `report` and `cards` read the answers, and the

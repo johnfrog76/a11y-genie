@@ -5,7 +5,8 @@
  * after each page is finished, so an interrupted checklist keeps every page already answered and the next run offers
  * those answers back. When it finishes, it writes `report.md` and `report.html` again with the answers in them.
  *
- * With no terminal it takes the answers from `--answers <file>`, the same JSON it writes, and asks nothing. Without
+ * With no terminal it takes the answers from `--answers <file>`, the same JSON it writes, and asks nothing; the file
+ * replaces every answer already saved, and the run's last line says how many. Without
  * either it refuses. It needs no browser and no network. Exit 0, with Fails or without: a Fail is something a person
  * found, and it never changes a scan's exit. Exit 2: a refusal, and nothing is written.
  */
@@ -217,6 +218,8 @@ export async function checklistCommand(
   }
 
   let checklist: Checklist;
+  /** With --answers: the answers already saved that the file replaces, or "unreadable" for a file that did not read. */
+  let replaced: number | "unreadable" = 0;
   if (answersFile !== undefined) {
     const data = readChecklistJson(answersFile, "--answers", ANSWERS_HINT);
     if (data === undefined) {
@@ -226,6 +229,13 @@ export async function checklistCommand(
       );
     }
     checklist = parseChecklist(data, record, "--answers", ANSWERS_HINT, { sameScan: false, date: today() });
+    // The file replaces every answer already saved (#261); a saved file that does not read is replaced too.
+    try {
+      replaced = readChecklist(folder, record)?.answers.length ?? 0;
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      replaced = "unreadable";
+    }
     writeChecklist(folder, checklist);
   } else {
     const start = readChecklist(folder, record) ?? { scan: record.startedAt, answers: [] };
@@ -253,4 +263,11 @@ export async function checklistCommand(
     "Each Fail is a finding in the reports and a card for a11y-genie cards; it never changes a scan's exit.",
   );
   console.log(printable(`Wrote ${CHECKLIST_FILE}, ${written.join(" and ")} in ${folder}.`));
+  if (replaced === "unreadable") {
+    console.log(`The file's answers replaced a ${CHECKLIST_FILE} that could not be read.`);
+  } else if (replaced > 0) {
+    console.log(
+      `The file's answers replaced ${replaced === 1 ? "1 earlier answer" : `${replaced} earlier answers`} saved in ${CHECKLIST_FILE}.`,
+    );
+  }
 }
