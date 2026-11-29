@@ -302,7 +302,7 @@ describe("the record", () => {
       notScanned: 0,
     });
     expect(record.exit).toBe(1);
-    expect(record.schema).toBe("1.11");
+    expect(record.schema).toBe("1.12");
   });
 
   it("sets exit 0 for none", () => {

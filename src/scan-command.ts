@@ -4,9 +4,10 @@
  * src/cli.ts dispatches to `scanCommand`; src/check-command.ts runs the same parts around its comparison.
  */
 
+import { SHOTS_DIR, shotFiles } from "./element-shots.js";
 import { applyIgnores, withoutIgnored } from "./ignores.js";
 import { ignoredPath, readIgnored } from "./ignored-ledger.js";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { printRunBanner } from "./banner.js";
@@ -51,6 +52,7 @@ export const SCAN_FLAGS = {
   format: { type: "string", multiple: true },
   json: { type: "boolean" },
   "no-download": { type: "boolean" },
+  "no-shots": { type: "boolean" },
   "allow-private": { type: "boolean" },
   tags: { type: "string" },
   "fail-on": { type: "string" },
@@ -71,6 +73,7 @@ export interface ScanFlagValues {
   format?: string[] | undefined;
   json?: boolean | undefined;
   "no-download"?: boolean | undefined;
+  "no-shots"?: boolean | undefined;
   "allow-private"?: boolean | undefined;
   tags?: string | undefined;
   "fail-on"?: string | undefined;
@@ -230,6 +233,8 @@ export function prepareScan(
     failOn,
     ...(tags === undefined ? {} : { tags }),
     ...(maxTabs === undefined ? {} : { maxTabs }),
+    // `--no-shots`, or `shots: false` in the config file: either takes none, so the flag wins over the file.
+    ...(values["no-shots"] === true || !plan.shots ? { shots: false } : {}),
     // `--offline` downloads nothing; the refusal names the flag the person gave.
     noDownloadFlag: values["no-download"] === true ? "--no-download" : "--offline",
   };
@@ -272,8 +277,17 @@ export function writeScan(prepared: PreparedScan, record: ScanRecord, write = wr
     return writeScanFolder(prepared.root, record.target.origin, record.startedAt, (folder) => {
       // scan.json is the record every other file is made from, so it is always written.
       write(folder, "scan.json", scanJson(record));
+      // Each element shot, once, named by its bytes (src/element-shots.ts); the reports read them back from here.
+      const shots = shotFiles(record);
+      if (shots.size > 0) mkdirSync(join(folder, SHOTS_DIR));
+      for (const [path, png] of shots) writeFileSync(join(folder, path), png);
       if (prepared.formats.has("md")) write(folder, "report.md", renderReport(record));
-      if (prepared.formats.has("html")) write(folder, "report.html", renderHtmlReport(record));
+      if (prepared.formats.has("html"))
+        write(
+          folder,
+          "report.html",
+          renderHtmlReport(record, (path) => shots.get(path)),
+        );
       // The transcript of each narrated flow, in `narration/`. Always written: it is what narrating is for.
       if (record.workflows.length > 0) mkdirSync(join(folder, NARRATION_DIR));
       for (const flow of record.workflows) write(folder, flow.file, printable(renderTranscript(flow)));

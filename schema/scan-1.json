@@ -165,7 +165,8 @@
       "properties": {
         "failOn": { "$ref": "#/$defs/impact" },
         "sameOrigin": { "type": "boolean" },
-        "offline": { "type": "boolean" }
+        "offline": { "type": "boolean" },
+        "signedIn": { "description": "Added in 1.12: --storage-state was given.", "const": true }
       }
     },
     "limits": {
@@ -280,7 +281,16 @@
         "reason": { "type": "string" },
         "colorPair": { "$ref": "#/$defs/colorPair" },
         "status": { "$ref": "#/$defs/status" },
-        "unverified": { "const": true }
+        "unverified": { "const": true },
+        "shot": {
+          "description": "Added in 1.12: the element's picture in the scan folder.",
+          "type": "string",
+          "pattern": "^shots/[0-9a-f]{16}\\.png$"
+        },
+        "noShot": {
+          "description": "Added in 1.12: why one of a finding's first elements has no picture.",
+          "enum": ["page", "too-tall", "too-big", "in-frame", "not-shown"]
+        }
       }
     },
     "colorPair": {

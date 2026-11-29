@@ -33,6 +33,8 @@ Scanned `http://127.0.0.1:0000/contrast.html` with axe-core 0.0.0 in chrome 0.0.
 
   Colours: `#9a9a9a on #ffffff, 2.81, needs 4.5` (font 12.0pt (16px), normal)
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text

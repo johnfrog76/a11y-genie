@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;sha256-SzPJHxJP/ZhGnYZMX/MTbCjD6fSoXykHWS4kDWtNjK0=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;sha256-lT+JwjMw6JY/LMWLWVZjKnSCUg4vniYKVrawFD69yiE=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -340,6 +340,27 @@ footer {
     display: none;
   }
 }
+.shot {
+  margin: 0.5rem 0 0;
+}
+.shot + .shot {
+  margin-top: 1.25rem;
+}
+.shot p {
+  margin: 0 0 0.25rem;
+}
+.shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shot figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
 </style>
 </head>
 <body>
@@ -386,6 +407,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>img</code></p>
 <pre><code>&lt;img src=&quot;data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7&quot; width=&quot;40&quot; height=&quot;40&quot;&gt;</code></pre>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -424,6 +446,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>#save-div</code></p>
 <pre><code>&lt;div id=&quot;save-div&quot; onclick=&quot;this.textContent = &#39;Saved&#39;&quot;&gt;Save&lt;/div&gt;</code></pre>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -460,6 +483,7 @@ footer {
 <pre><code>&lt;p style=&quot;color: #9a9a9a; background: #ffffff&quot;&gt;This sentence is pale grey on white.&lt;/p&gt;</code></pre>
 <p class="label">Colours:</p>
 <div class="pair"><span class="swatch"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" fill="#9a9a9a"/></svg><span>Text <code>#9a9a9a</code></span></span><span class="swatch"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" fill="#ffffff"/></svg><span>Background <code>#ffffff</code></span></span><span>Contrast ratio 2.81, needs 4.5 (font 12.0pt (16px), normal)</span></div>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -494,6 +518,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>#no-ring</code></p>
 <pre><code>&lt;button id=&quot;no-ring&quot; type=&quot;button&quot;&gt;Send&lt;/button&gt;</code></pre>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -526,6 +551,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>h3</code></p>
 <pre><code>&lt;h3&gt;Skipped a level&lt;/h3&gt;</code></pre>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -558,6 +584,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>a[href$=&quot;#content&quot;]</code></p>
 <pre><code>&lt;a href=&quot;#content&quot;&gt;Skip to main content&lt;/a&gt;</code></pre>
+<p class="note">No picture: <code>shots/0000000000000000.png</code> is not in the scan folder.</p>
 </li>
 </ol>
 <details>
@@ -615,6 +642,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>h2</code></p>
 <pre><code>&lt;h2&gt;&lt;/h2&gt;</code></pre>
+<p class="note">No picture: the page did not show the element when the scan looked.</p>
 </li>
 </ol>
 <details>
@@ -652,6 +680,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>body</code></p>
 <pre><code>&lt;body style=&quot;background: #ffffff; color: #000000&quot;&gt;</code></pre>
+<p class="note">No picture: the element is the page itself.</p>
 </li>
 </ol>
 <details>

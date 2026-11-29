@@ -1,5 +1,5 @@
 {
-  "schema": "1.11",
+  "schema": "1.12",
   "tool": {
     "name": "a11y-genie",
     "version": "0.0.0"
@@ -167,7 +167,8 @@
           "failure": "Fix any of the following:\n  Element does not have an alt attribute\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\"",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -200,7 +201,8 @@
           "failure": "Fix all of the following:\n  The element reacts to a click, but it has no control's role and cannot take keyboard focus. Make it a <button> with the same handler and the same text. If it must stay as it is, give it role=\"button\" and tabindex=\"0\", and run the same handler on Enter and Space.",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -240,7 +242,8 @@
           },
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -272,7 +275,8 @@
           "failure": "Fix all of the following:\n  Focus produced no visible change: Tab moved focus here, and neither its outline, box-shadow, border, background and text-decoration nor a screenshot of it changed.",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -302,7 +306,8 @@
           "failure": "Fix any of the following:\n  Heading order invalid",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -332,7 +337,8 @@
           "failure": "Fix any of the following:\n  Some page content is not contained by landmarks",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"
@@ -362,7 +368,8 @@
           "failure": "Fix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute",
           "states": [
             "default"
-          ]
+          ],
+          "noShot": "not-shown"
         }
       ],
       "status": "new"
@@ -394,7 +401,8 @@
           "failure": "Fix all of the following:\n  No skip link. Its landmarks or headings let a screen-reader user jump past the navigation; a skip link does the same for someone using only a keyboard. Add a link to #main as the first thing on the page, shown when it gets focus.",
           "states": [
             "default"
-          ]
+          ],
+          "noShot": "page"
         }
       ],
       "status": "new"

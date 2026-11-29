@@ -1,5 +1,5 @@
 {
-  "schema": "1.11",
+  "schema": "1.12",
   "tool": {
     "name": "a11y-genie",
     "version": "0.0.0"
@@ -90,7 +90,8 @@
           "failure": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\"",
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"

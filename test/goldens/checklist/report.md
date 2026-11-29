@@ -35,6 +35,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40">
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -64,6 +66,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   <div id="save-div" onclick="this.textContent = 'Saved'">Save</div>
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What the check said:
 
   ```text
@@ -91,6 +95,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 
   Colours: `#9a9a9a on #ffffff, 2.81, needs 4.5` (font 12.0pt (16px), normal)
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -116,6 +122,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   <button id="no-ring" type="button">Send</button>
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What the check said:
 
   ```text
@@ -140,6 +148,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   <h3>Skipped a level</h3>
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -163,6 +173,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   ```text
   <a href="#content">Skip to main content</a>
   ```
+
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
 
   What axe-core said:
 
@@ -197,6 +209,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   <h2></h2>
   ```
 
+  No picture: the page did not show the element when the scan looked.
+
   What axe-core said:
 
   ```text
@@ -224,6 +238,8 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
   ```text
   <body style="background: #ffffff; color: #000000">
   ```
+
+  No picture: the element is the page itself.
 
   What the check said:
 

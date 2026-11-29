@@ -4,6 +4,7 @@
  * `schema/scan-1.json` is its JSON Schema.
  */
 
+import { type NoShot, SHOT_PNG, SHOTS_PER_FINDING, shotKey, shotPath } from "./element-shots.js";
 import { CHECKLIST_ITEMS } from "./checklist-items.js";
 import { nativeModalLine } from "./keyboard-trap.js";
 import { narrationFiles, unnamedStepFinding, type NarratedStep, type WorkflowResult } from "./narrate.js";
@@ -38,7 +39,7 @@ import type { Walk } from "./walk.js";
  * what each said, the file of its transcript, and the finding `genie/unnamed-step`; and `command: "narrate"`. A 1.9
  * record has `workflows: []`.
  */
-export const SCHEMA_VERSION = "1.11";
+export const SCHEMA_VERSION = "1.12";
 
 /**
  * What a scan cannot see: the questions a person has to answer, because automated rules cannot. Fixed
@@ -63,6 +64,12 @@ export interface RecordElement extends FindingElement {
   status?: FindingStatus;
   /** On a `check` only: a baseline element whose page or state was not scanned this time, so it reads `still`. */
   unverified?: true;
+  /** Added in 1.12: the element's picture in the scan folder, `shots/<hash>.png` (src/element-shots.ts). */
+  shot?: string;
+  /** Added in 1.12: why one of a finding's first elements has no picture. */
+  noShot?: NoShot;
+  /** The picture's bytes, until the scan folder is written; JSON.stringify leaves a symbol out. */
+  [SHOT_PNG]?: Buffer;
 }
 
 /**
@@ -234,6 +241,8 @@ export interface RecordOptions {
   sameOrigin: boolean;
   /** `--offline` was given: only loopback was allowed. */
   offline: boolean;
+  /** Added in 1.12: `--storage-state` was given, so the pages, and any element shots, were of a signed-in session. */
+  signedIn?: boolean;
 }
 
 export interface RecordInput {
@@ -262,6 +271,8 @@ export interface RecordInput {
   failOn?: Impact;
   sameOrigin?: boolean;
   offline?: boolean;
+  /** `--storage-state` was given. */
+  signedIn?: boolean;
 }
 
 /** One line: whitespace runs, newlines included, become a single space. */
@@ -315,6 +326,29 @@ function keptElements<E extends FindingElement & { states?: string[] }>(
     states: element.states ?? ["default"],
   }));
   return { elements: kept, cut: elements.length - kept.length };
+}
+
+/**
+ * `finding` with a picture on each of its first SHOTS_PER_FINDING elements, from the first state that found the element
+ * and took one, or the reason there is none. A record made without a browser, or with `--no-shots`, has neither.
+ */
+function withShots(finding: RecordFinding, scanned: { state: string; axe: AxeScan }[]): RecordFinding {
+  if (!scanned.some(({ axe }) => axe.shots !== undefined)) return finding;
+  const elements = finding.elements.map((element, index) => {
+    if (index >= SHOTS_PER_FINDING) return element;
+    const key = shotKey(finding.id, element.selector);
+    const results = element.states.flatMap((state) => {
+      const result = scanned.find((s) => s.state === state)?.axe.shots?.get(key);
+      return result === undefined ? [] : [result];
+    });
+    const taken = results.find((result) => "png" in result);
+    if (taken !== undefined && "png" in taken) {
+      return { ...element, shot: shotPath(taken.png), [SHOT_PNG]: taken.png };
+    }
+    const none = results[0];
+    return none !== undefined && "none" in none ? { ...element, noShot: none.none } : element;
+  });
+  return { ...finding, elements };
 }
 
 function toRecordFinding(
@@ -549,6 +583,8 @@ export interface PagesInput {
   failOn?: Impact;
   sameOrigin?: boolean;
   offline?: boolean;
+  /** `--storage-state` was given. */
+  signedIn?: boolean;
 }
 
 /**
@@ -589,7 +625,9 @@ export function buildPagesRecord(input: PagesInput): ScanRecord {
           ...(unnamed === undefined ? [] : [{ state: "default", items: [unnamed] }]),
         ],
         asked,
-      ).map((finding) => toRecordFinding(finding, limits)),
+      )
+        .map((finding) => toRecordFinding(finding, limits))
+        .map((finding) => withShots(finding, scanned)),
     );
     for (const flow of page.workflows ?? []) {
       workflows.push({
@@ -687,7 +725,12 @@ export function buildPagesRecord(input: PagesInput): ScanRecord {
       excerptChars: limits.excerptChars,
       scanJsonBytes: limits.scanJsonBytes,
     },
-    options: { failOn, sameOrigin: input.sameOrigin ?? false, offline: input.offline ?? false },
+    options: {
+      failOn,
+      sameOrigin: input.sameOrigin ?? false,
+      offline: input.offline ?? false,
+      ...(input.signedIn === true ? { signedIn: true } : {}),
+    },
   };
   return fitToSize(record, limits.scanJsonBytes);
 }

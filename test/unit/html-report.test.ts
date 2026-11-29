@@ -4,7 +4,13 @@ import { escapeHtml, linkable, markup } from "../../src/html-escape.js";
 import { REPORT_CSS } from "../../src/html-report-style.js";
 import { contentSecurityPolicy, cspHash, humanTime, renderHtmlReport } from "../../src/html-report.js";
 import { emptyScanSentence, renderReport } from "../../src/report.js";
-import { expectTextGolden, GOLDEN_PAGES, readGolden, readGoldenRecord } from "../helpers/goldens.js";
+import {
+  expectTextGolden,
+  GOLDEN_PAGES,
+  goldenShots,
+  readGolden,
+  readGoldenRecord,
+} from "../helpers/goldens.js";
 import { neverClaimViolations } from "../helpers/never-claim.js";
 import { ALL_HOSTILE, goldenCheckRecord, HOSTILE, hostileRecord } from "../helpers/report-records.js";
 
@@ -12,7 +18,7 @@ import { ALL_HOSTILE, goldenCheckRecord, HOSTILE, hostileRecord } from "../helpe
 const OUR_TAGS = new Set(
   (
     "html head meta title style body a div header p h1 h2 h3 nav ul ol li main section table caption thead " +
-    "tbody tr th td dl dt dd pre code span strong svg rect details summary footer"
+    "tbody tr th td dl dt dd pre code span strong svg rect details summary footer figure img figcaption"
   ).split(" "),
 );
 
@@ -144,10 +150,10 @@ describe("a hostile record's report", () => {
 });
 
 describe("the content security policy", () => {
-  it("allows the one inline style by its hash, no script, and nothing else", () => {
+  it("allows the one inline style by its hash, data: images, no script, and nothing else", () => {
     const hash = createHash("sha256").update(REPORT_CSS, "utf8").digest("base64");
     expect(contentSecurityPolicy([REPORT_CSS])).toBe(
-      `default-src 'none'; style-src 'sha256-${hash}'; script-src 'none'; base-uri 'none'; form-action 'none'`,
+      `default-src 'none'; img-src data:; style-src 'sha256-${hash}'; script-src 'none'; base-uri 'none'; form-action 'none'`,
     );
   });
 
@@ -183,6 +189,10 @@ describe("the content security policy", () => {
       expect(hashes("style-src")).toEqual(styles);
       expect(hashes("script-src")).toEqual(scripts.length === 0 ? ["'none'"] : scripts);
       expect(hashes("default-src")).toEqual(["'none'"]);
+      // Element shots are data: images written into the page, and an image is allowed from nowhere else.
+      expect(hashes("img-src")).toEqual(["data:"]);
+      for (const [, src] of page.matchAll(/<img src="([^"]*)"/g))
+        expect(src).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/);
       // An inline style attribute or event handler would be refused by the policy, so none is written.
       expect([...attributesIn(page)].filter((attr) => attr.startsWith("on") || attr === "style")).toEqual([]);
       expect([...tagsIn(page)].filter((tag) => !OUR_TAGS.has(tag))).toEqual([]);
@@ -203,6 +213,33 @@ function textOf(page: string): string {
 }
 
 describe("what report.html says", () => {
+  it("puts a finding's pictures in one closed dropdown under its elements, and gives one with none no dropdown", () => {
+    const record = readGoldenRecord("everything");
+    const finding = record.findings.find((f) => f.elements.some((e) => e.shot !== undefined));
+    if (finding === undefined) throw new Error("the everything golden has a pictured element");
+    const shot = finding.elements.find((e) => e.shot !== undefined)?.shot as string;
+    // Three pictured elements on the one finding, and the page's other pictures taken away.
+    for (const other of record.findings)
+      for (const element of other.elements) if (other !== finding) delete element.shot;
+    const base = finding.elements[0] as (typeof finding.elements)[number];
+    finding.elements = ["#one", "#two", "#three"].map((selector) => ({ ...base, selector, shot }));
+    const page = renderHtmlReport(record, goldenShots);
+    const dropdowns = [...page.matchAll(/<details class="shots">([\s\S]*?)<\/details>/g)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(dropdowns).toHaveLength(1);
+    const [dropdown] = dropdowns as [string];
+    expect(dropdown.startsWith("\n<summary>Show the pictures (3)</summary>")).toBe(true);
+    expect(dropdown.match(/<img /g)).toHaveLength(3);
+    for (const selector of ["#one", "#two", "#three"]) expect(dropdown).toContain(`<code>${selector}</code>`);
+    // Closed until it is opened, after the finding's elements, and no picture anywhere else.
+    expect(page).not.toContain('<details class="shots" open');
+    expect(page.indexOf('<details class="shots">')).toBeGreaterThan(page.indexOf("<code>#three</code>"));
+    expect(page.match(/<img /g)).toHaveLength(3);
+    // A finding whose element has no picture keeps its line, and has no dropdown.
+    expect(page).toContain("No picture: the element is the page itself.");
+  });
+
   it("gives times as a date and a time in UTC, and an unreadable time as written", () => {
     expect(humanTime("2026-11-19T20:14:03Z")).toBe("19 November 2026 at 20:14 UTC");
     expect(humanTime("2026-01-05T07:09:59.900Z")).toBe("5 January 2026 at 07:09 UTC");
@@ -275,7 +312,7 @@ describe("what report.html says", () => {
 
   it("a check report gives each finding's status, and what was fixed since the baseline", () => {
     const record = goldenCheckRecord();
-    const page = renderHtmlReport(record);
+    const page = renderHtmlReport(record, goldenShots);
     expectTextGolden("check/report.html", page);
     expect(record.findings.map((finding) => [finding.rule.id, finding.status])).toEqual([
       ["color-contrast", "still"],

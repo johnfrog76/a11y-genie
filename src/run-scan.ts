@@ -1,3 +1,4 @@
+import { takeShots } from "./element-shots.js";
 import { createRequire } from "node:module";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import { scanPage } from "./axe.js";
@@ -198,6 +199,8 @@ export interface RunScanOptions {
   failOn?: Impact;
   /** `--max-tabs`: the keyboard walk's limit, and the most presses a `Tab to` step makes. Default 200. */
   maxTabs?: number;
+  /** False with `--no-shots`: no element shots are taken (src/element-shots.ts). */
+  shots?: boolean;
   /**
    * The flows to narrate (src/narrate.ts), each on the page its `page` names, from a fresh load, after that
    * page's states. `scan --config` passes the file's `workflows`; `narrate` passes its `--flow`.
@@ -386,7 +389,13 @@ async function loadAndScan(
   if (!isAllowedScheme(finalUrl)) {
     return notScanned(`it went to ${schemeOf(finalUrl)}, which is not http: or https:`, redirects);
   }
-  return { scanned: true, axe, url: finalUrl, redirects };
+  // The findings' element shots, in the page as axe-core left it; whatever time is left, and none past it.
+  const scan: AxeScan = axe;
+  if (options.shots !== false && scan.findings.length > 0) {
+    const shots = await within(takeShots(tab, scan.findings), left()).catch(() => TIMED_OUT);
+    if (shots instanceof Map) return { scanned: true, axe: { ...scan, shots }, url: finalUrl, redirects };
+  }
+  return { scanned: true, axe: scan, url: finalUrl, redirects };
 }
 
 /** `--max-tabs`, or its default. */
@@ -606,6 +615,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanRecord> {
       failOn: options.failOn ?? DEFAULT_FAIL_ON,
       sameOrigin: options.sameOrigin ?? false,
       offline: options.offline ?? false,
+      signedIn: options.storageState !== undefined,
     });
   });
 }

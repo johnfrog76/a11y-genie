@@ -52,6 +52,19 @@ export function readGoldenRecord(page: string): ScanRecord {
 /** A time that is valid against the schema, standing in for the run's own. */
 const NORMAL_TIME = "2000-01-01T00:00:00Z";
 
+/** The name every shot has in a golden. */
+export const GOLDEN_SHOT_PATH = "shots/0000000000000000.png";
+
+/** The picture every shot shows in a golden report.html: a one-pixel PNG, the same on every machine. */
+export const GOLDEN_SHOT_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** The shot reader of the goldens: the one picture for the one name. */
+export const goldenShots = (path: string): Buffer | undefined =>
+  path === GOLDEN_SHOT_PATH ? GOLDEN_SHOT_PNG : undefined;
+
 /**
  * Takes out what changes from run to run, so a golden changes only when the output does: the fixture
  * server's port, the times, and the versions of this tool, axe-core and the browser. Rule counts and
@@ -60,7 +73,10 @@ const NORMAL_TIME = "2000-01-01T00:00:00Z";
 export function normalise(record: ScanRecord): ScanRecord {
   const text = JSON.stringify(record)
     .replaceAll(/127\.0\.0\.1:\d+/g, "127.0.0.1:0000")
-    .replaceAll(/\/rules\/axe\/\d+\.\d+\//g, "/rules/axe/0.0/");
+    .replaceAll(/\/rules\/axe\/\d+\.\d+\//g, "/rules/axe/0.0/")
+    // A shot is named by its pixels, which differ by machine and browser: every one reads as the same name, and the
+    // goldens' report.html shows GOLDEN_SHOT_PNG for it (no screenshot goldens).
+    .replaceAll(/"shots\/[0-9a-f]{16}\.png"/g, `"${GOLDEN_SHOT_PATH}"`);
   const copy = JSON.parse(text) as ScanRecord;
   copy.tool.version = "0.0.0";
   copy.engine.axeCore = "0.0.0";

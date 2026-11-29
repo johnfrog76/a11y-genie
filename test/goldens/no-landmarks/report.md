@@ -30,6 +30,8 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
   <html lang="en">
   ```
 
+  No picture: the element is the page itself.
+
   What axe-core said:
 
   ```text
@@ -55,6 +57,8 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
   <body style="background: #ffffff; color: #000000">
   ```
 
+  No picture: the element is the page itself.
+
   What the check said:
 
   ```text
@@ -79,6 +83,8 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
   <h1>No landmarks fixture</h1>
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -93,6 +99,8 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
   ```text
   <p>Every piece of this page is a plain div or paragraph.</p>
   ```
+
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
 
 ## Cards
 

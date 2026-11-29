@@ -337,4 +337,25 @@ footer {
     display: none;
   }
 }
+.shot {
+  margin: 0.5rem 0 0;
+}
+.shot + .shot {
+  margin-top: 1.25rem;
+}
+.shot p {
+  margin: 0 0 0.25rem;
+}
+.shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shot figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
 `;

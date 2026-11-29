@@ -83,7 +83,9 @@ Run all five before you ask for a review. CI runs the same five in that order, o
   `src/report.ts` writes `report.md` from it, `src/html-report.ts` writes `report.html` (one self-contained
   file under a content security policy, its stylesheet in `src/html-report-style.ts`, every piece of text escaped
   by `src/html-escape.ts`), `src/scans-folder.ts` says where a scan goes, and
-  `src/run-scan.ts` loads a page and scans it. `docs/JSON.md` documents all of it.
+  `src/run-scan.ts` loads a page and scans it. `docs/JSON.md` documents all of it. `src/element-shots.ts` takes a
+  picture of each finding's first three elements in the scanned page; the scan writes them in `shots/`, and
+  `report.html` writes them in as `data:` images.
 - `test/` holds the tests, in folders by kind. `test/cli/` runs the built `dist/`, so `npm test` builds first.
   `test/unit/` runs no browser. `test/browser/` launches Playwright's headless shell, a plain executable with no app
   bundle, so no icon in the macOS Dock (the browser is read in one place, `test/helpers/test-browser.ts`, which sets

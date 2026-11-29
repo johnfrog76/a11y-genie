@@ -10,7 +10,7 @@ import { parseStateFlags } from "../../src/scan-plan.js";
 import { testBrowserIsInstalled, guardContext } from "../helpers/browser-guard.js";
 import { TEST_CHANNEL } from "../helpers/test-browser.js";
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
-import { GOLDEN_PAGES, goldenPath, readGoldenRecord } from "../helpers/goldens.js";
+import { GOLDEN_PAGES, goldenPath, goldenShots, readGoldenRecord } from "../helpers/goldens.js";
 import { goldenCheckRecord, hostileRecord } from "../helpers/report-records.js";
 
 // report.html in the tests' browser (Playwright's Chromium unless test/helpers/test-browser.ts is told otherwise): opened from disk, it asks for nothing but itself and breaks none of
@@ -101,11 +101,17 @@ describe.skipIf(!hasBrowser)(
       let server: FixtureServer;
       beforeAll(async () => {
         mkdirSync(site);
-        writeFileSync(join(site, "impact-mix.html"), renderHtmlReport(readGoldenRecord("impact-mix")));
-        writeFileSync(join(site, "check.html"), renderHtmlReport(goldenCheckRecord()));
-        writeFileSync(join(site, "clean.html"), renderHtmlReport(readGoldenRecord("clean")));
+        writeFileSync(
+          join(site, "impact-mix.html"),
+          renderHtmlReport(readGoldenRecord("impact-mix"), goldenShots),
+        );
+        writeFileSync(join(site, "check.html"), renderHtmlReport(goldenCheckRecord(), goldenShots));
+        writeFileSync(join(site, "clean.html"), renderHtmlReport(readGoldenRecord("clean"), goldenShots));
         // One of each kind of result: every part a report can have that a scan of one page gives.
-        writeFileSync(join(site, "everything.html"), renderHtmlReport(readGoldenRecord("everything")));
+        writeFileSync(
+          join(site, "everything.html"),
+          renderHtmlReport(readGoldenRecord("everything"), goldenShots),
+        );
         server = await startFixtureServer(site);
       });
       afterAll(async () => {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
 import { builtCli } from "../helpers/built-cli.js";
-import { GOLDEN_PAGES, readGolden } from "../helpers/goldens.js";
+import { GOLDEN_PAGES, GOLDEN_SHOT_PATH, GOLDEN_SHOT_PNG, readGolden } from "../helpers/goldens.js";
 
 // `a11y-genie report`, run as a person runs it, on the golden scans: no browser and no network. The goldens'
 // report.md and report.html are what this version writes from their scan.json, so writing them again gives them
@@ -32,6 +32,9 @@ function scanFolder(page: string, root = fresh(), site = "http_127.0.0.1-4173", 
     join(folder, "scan.json"),
     origin === undefined ? readGolden(page, "scan.json") : JSON.stringify(record),
   );
+  // The goldens name every shot GOLDEN_SHOT_PATH; the folder holds that picture, as a scan's would.
+  mkdirSync(join(folder, "shots"));
+  writeFileSync(join(folder, GOLDEN_SHOT_PATH), GOLDEN_SHOT_PNG);
   return folder;
 }
 
