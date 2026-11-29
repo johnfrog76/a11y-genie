@@ -233,7 +233,8 @@ export function prepareScan(
     failOn,
     ...(tags === undefined ? {} : { tags }),
     ...(maxTabs === undefined ? {} : { maxTabs }),
-    ...(values["no-shots"] === true ? { shots: false } : {}),
+    // `--no-shots`, or `shots: false` in the config file: either takes none, so the flag wins over the file.
+    ...(values["no-shots"] === true || !plan.shots ? { shots: false } : {}),
     // `--offline` downloads nothing; the refusal names the flag the person gave.
     noDownloadFlag: values["no-download"] === true ? "--no-download" : "--offline",
   };

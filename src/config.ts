@@ -43,9 +43,11 @@ export interface Config {
   baseUrl: string | undefined;
   pages: ConfigPage[];
   workflows: ConfigWorkflow[];
+  /** The file's `shots`: false takes no element shots, as `--no-shots` does. True when the file has none. */
+  shots: boolean;
 }
 
-const TOP_KEYS = ["baseUrl", "pages", "workflows"];
+const TOP_KEYS = ["baseUrl", "pages", "workflows", "shots"];
 const PAGE_KEYS = ["key", "path", "states"];
 const STATE_KEYS = ["name", "steps"];
 const WORKFLOW_KEYS = ["name", "page", "steps"];
@@ -54,7 +56,7 @@ const WORKFLOW_KEYS = ["name", "page", "steps"];
 const PAGE_KEY = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 
 const SHAPE_HINT =
-  "see docs/CONFIG.md for the config file: baseUrl, pages (key, path, states) and workflows.";
+  "see docs/CONFIG.md for the config file: baseUrl, pages (key, path, states), workflows and shots.";
 
 class Reading {
   constructor(private readonly file: string) {}
@@ -216,7 +218,17 @@ export function parseConfig(source: string, file: string): Config {
       workflows.push({ name, page, steps, line: stepsEntry.line });
     }
   }
-  return { baseUrl, pages, workflows };
+  let shots = true;
+  const shotsEntry = top.get("shots");
+  if (shotsEntry !== undefined) {
+    // The YAML subset reads `true` and `false` as text (src/yaml-subset.ts); only those two are taken.
+    const value = shotsEntry.value.kind === "string" ? shotsEntry.value.value : undefined;
+    if (value !== "true" && value !== "false") {
+      read.refuse(shotsEntry.line, `"shots" in the file must be true or false.`);
+    }
+    shots = value === "true";
+  }
+  return { baseUrl, pages, workflows, shots };
 }
 
 /** Reads the config file at `path`. A file that cannot be read, or is not a plain file, is a refusal. */

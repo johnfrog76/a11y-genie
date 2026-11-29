@@ -175,10 +175,11 @@ axe-core, or the product's own check, wrote it, newlines included; `report.md` s
 `summary` counts findings (one per rule per page), not elements. `toolkit` is not written yet.
 
 **`shot` and `noShot`.** Added in 1.12. On each of a finding's first three elements, unless the scan ran with
-`--no-shots`: `shot` is the element's picture as the scan saw it, padded 8 px, at `shots/<16 hex digits>.png` in the
+`--no-shots` or `shots: false` in its config file: `shot` is the element's picture as the scan saw it, padded 8 px, at `shots/<16 hex digits>.png` in the
 scan folder, named by the SHA-256 of its bytes; or `noShot` says why there is none: `page` (the element is `html` or
 `body`), `too-tall` (over 800 pixels), `too-big` (its PNG would be over 200 KB), `in-frame`, or `not-shown` (no box
-when the scan looked). `report.html` shows each picture as a `data:` image; `report.md` links the file. With
+when the scan looked). `report.html` shows each picture as a `data:` image, a finding's pictures in one dropdown
+that is closed until it is opened; `report.md` links the file. With
 `--storage-state`, `options.signedIn` is `true`, and both reports say near the top that their pictures are of
 signed-in pages.
 

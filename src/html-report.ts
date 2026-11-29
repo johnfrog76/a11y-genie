@@ -144,29 +144,47 @@ function colorPair(pair: ColorPair): Html {
 <div class="pair">${swatch(pair.foreground, "Text")}${swatch(pair.background, "Background")}<span>Contrast ratio ${pair.ratio}, needs ${pair.required}${font === "" ? "" : ` (font ${font})`}</span></div>`;
 }
 
-/**
- * Where an element's screenshots go. Element shots (padded screenshots as `data:` images, at most three per
- * finding, and `--no-shots`) are the HTML report's next part and are not made yet: this returns nothing. When
- * it does more, the content security policy needs `img-src data:`.
- */
 /** Why an element has no picture, in a person's words. */
 const NO_SHOT = NO_SHOT_WORDS;
 
 /** The bytes of a shot, by its path in the scan folder, while the page is being written. */
 let readShot: ((path: string) => Buffer | undefined) | undefined;
 
-/** An element's picture as the scan saw it, as a data: image, or why there is none. */
-function elementShots(element: RecordElement): Html {
+/** An element's picture as a PNG, or undefined when it has none or its file is not in the scan folder. */
+function shotOf(element: RecordElement): Buffer | undefined {
+  return element.shot === undefined ? undefined : readShot?.(element.shot);
+}
+
+/** Under an element, why it has no picture; nothing for one that has a picture, which the finding's dropdown shows. */
+function noShotNote(element: RecordElement): Html {
   if (element.shot !== undefined) {
-    const png = readShot?.(element.shot);
-    if (png === undefined)
-      return markup`<p class="note">No picture: ${code(element.shot)} is not in the scan folder.</p>`;
-    return markup`<figure class="shot">
-<img src="data:image/png;base64,${png.toString("base64")}" alt="Screenshot of ${element.selector}, as the scan saw it">
-<figcaption>As the scan saw it, with ${SHOT_LIMITS.padPx} px around it.</figcaption>
-</figure>`;
+    return shotOf(element) === undefined
+      ? markup`<p class="note">No picture: ${code(element.shot)} is not in the scan folder.</p>`
+      : NOTHING;
   }
   return element.noShot === undefined ? NOTHING : markup`<p class="note">${NO_SHOT[element.noShot]}</p>`;
+}
+
+/**
+ * A finding's pictures, under its elements, in one dropdown that is closed until it is opened: each as the scan
+ * saw it, a data: image, named by its element. A finding with no picture has none.
+ */
+function findingShots(finding: RecordFinding): Html {
+  const pictured = finding.elements.flatMap((element) => {
+    const png = shotOf(element);
+    return png === undefined ? [] : [{ element, png }];
+  });
+  if (pictured.length === 0) return NOTHING;
+  return markup`<details class="shots">
+<summary>Show the pictures (${String(pictured.length)})</summary>
+${pictured.map(
+  ({ element, png }) => markup`<figure class="shot">
+<p><span class="label">Element</span> ${code(element.selector)}</p>
+<img src="data:image/png;base64,${png.toString("base64")}" alt="Screenshot of ${element.selector}, as the scan saw it">
+<figcaption>As the scan saw it, with ${SHOT_LIMITS.padPx} px around it.</figcaption>
+</figure>`,
+)}
+</details>`;
 }
 
 /** A status pill. `new` is filled, `still open` is outlined and dashed, so the two differ by more than colour. */
@@ -193,7 +211,7 @@ ${quoted(undefined, cutText(element.html, HTML_LIMIT))}
 ${states}
 ${element.colorPair === undefined ? NOTHING : colorPair(element.colorPair)}
 ${said !== undefined && said.text.trim() !== "" ? quoted(said.label, said.text) : NOTHING}
-${elementShots(element)}
+${noShotNote(element)}
 </li>`;
 }
 
@@ -201,7 +219,8 @@ ${elementShots(element)}
 function findingElements(finding: RecordFinding): Html {
   return markup`<ol class="elements">
 ${finding.elements.map((element) => elementItem(element))}
-</ol>`;
+</ol>
+${findingShots(finding)}`;
 }
 
 /**

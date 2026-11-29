@@ -213,6 +213,33 @@ function textOf(page: string): string {
 }
 
 describe("what report.html says", () => {
+  it("puts a finding's pictures in one closed dropdown under its elements, and gives one with none no dropdown", () => {
+    const record = readGoldenRecord("everything");
+    const finding = record.findings.find((f) => f.elements.some((e) => e.shot !== undefined));
+    if (finding === undefined) throw new Error("the everything golden has a pictured element");
+    const shot = finding.elements.find((e) => e.shot !== undefined)?.shot as string;
+    // Three pictured elements on the one finding, and the page's other pictures taken away.
+    for (const other of record.findings)
+      for (const element of other.elements) if (other !== finding) delete element.shot;
+    const base = finding.elements[0] as (typeof finding.elements)[number];
+    finding.elements = ["#one", "#two", "#three"].map((selector) => ({ ...base, selector, shot }));
+    const page = renderHtmlReport(record, goldenShots);
+    const dropdowns = [...page.matchAll(/<details class="shots">([\s\S]*?)<\/details>/g)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(dropdowns).toHaveLength(1);
+    const [dropdown] = dropdowns as [string];
+    expect(dropdown.startsWith("\n<summary>Show the pictures (3)</summary>")).toBe(true);
+    expect(dropdown.match(/<img /g)).toHaveLength(3);
+    for (const selector of ["#one", "#two", "#three"]) expect(dropdown).toContain(`<code>${selector}</code>`);
+    // Closed until it is opened, after the finding's elements, and no picture anywhere else.
+    expect(page).not.toContain('<details class="shots" open');
+    expect(page.indexOf('<details class="shots">')).toBeGreaterThan(page.indexOf("<code>#three</code>"));
+    expect(page.match(/<img /g)).toHaveLength(3);
+    // A finding whose element has no picture keeps its line, and has no dropdown.
+    expect(page).toContain("No picture: the element is the page itself.");
+  });
+
   it("gives times as a date and a time in UTC, and an unreadable time as written", () => {
     expect(humanTime("2026-11-19T20:14:03Z")).toBe("19 November 2026 at 20:14 UTC");
     expect(humanTime("2026-01-05T07:09:59.900Z")).toBe("5 January 2026 at 07:09 UTC");

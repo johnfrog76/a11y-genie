@@ -38,6 +38,7 @@ Only these are read. An unknown key is a refusal, not ignored.
 | --- | --- | --- |
 | the file | `baseUrl` | an `http:` or `https:` address. Only its origin is used: every page is on it. Optional, when the address is given on the command line, which then takes its place |
 | the file | `pages` | a list of at least one page |
+| the file | `shots` | `true` or `false`; `true` when the file has none. `false` takes no element shots, as `--no-shots` does, for `scan --config` and `check --config`. `--no-shots` on the command line takes none whatever the file says. Any other value is a refusal |
 | the file | `workflows` | a list of workflows. `scan --config` narrates each one after the pages, from a fresh load of its page, and writes a transcript for each (`docs/ARCHITECTURE.md`, *Narration*) |
 | a page | `path` | required. Starts with a single `/`, and may hold a query: `/settings?tab=1`. A path that would leave the site (`//example.com`) is refused |
 | a page | `key` | the page's name in finding ids (`axe/color-contrast@settings`): letters, digits, `.`, `_`, `-` and `/`, up to 100. Without one, the path read as a page's key always is: `/settings` is `settings`, `/` is `home`. Two pages may not share a key |

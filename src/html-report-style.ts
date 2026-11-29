@@ -340,6 +340,12 @@ footer {
 .shot {
   margin: 0.5rem 0 0;
 }
+.shot + .shot {
+  margin-top: 1.25rem;
+}
+.shot p {
+  margin: 0 0 0.25rem;
+}
 .shot img {
   display: block;
   max-width: 100%;

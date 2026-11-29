@@ -42,6 +42,19 @@ describe("the config file", () => {
     ).toEqual(["home", "settings", "a/b"]);
   });
 
+  it("takes shots: true or false, and takes them when the file says nothing", () => {
+    expect(config(PAGE).shots).toBe(true);
+    expect(config(`shots: false\n${PAGE}`).shots).toBe(false);
+    expect(config(`shots: true\n${PAGE}`).shots).toBe(true);
+    expect(config(`shots: "false"\n${PAGE}`).shots).toBe(false);
+  });
+
+  it.each(["no", "False", "0", "off", "[false]"])("refuses shots: %s", (value) => {
+    expect(refusal(() => config(`shots: ${value}\n${PAGE}`)).message).toBe(
+      'a11y-genie.yaml, line 1: "shots" in the file must be true or false.',
+    );
+  });
+
   it("needs no baseUrl: the address on the command line is used", () => {
     expect(config(PAGE).baseUrl).toBeUndefined();
   });
@@ -78,7 +91,7 @@ describe("the config file", () => {
       name: "an unknown top-level key",
       text: `${PAGE}pagez: 1\n`,
       error:
-        'a11y-genie.yaml, line 3: unknown key "pagez" in the file; the keys it takes are baseUrl, pages, workflows.',
+        'a11y-genie.yaml, line 3: unknown key "pagez" in the file; the keys it takes are baseUrl, pages, workflows, shots.',
     },
     {
       name: "an unknown key in a page",

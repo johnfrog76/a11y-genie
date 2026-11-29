@@ -11,7 +11,8 @@ import { builtCli } from "../helpers/built-cli.js";
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
 
 // Element shots, from a real scan of everything.html as a person runs it: each finding's first elements pictured
-// in shots/, each a PNG that decodes, shown in report.html and linked from report.md; and none with --no-shots.
+// in shots/, each a PNG that decodes, shown in report.html and linked from report.md; and none with --no-shots or
+// shots: false in the config file.
 // No screenshot goldens: pixels differ by machine and browser.
 const cli = builtCli();
 const hasBrowser = await testBrowserIsInstalled();
@@ -81,6 +82,22 @@ describe.skipIf(!hasBrowser)("element shots (skipped where the test browser is n
     expect(existsSync(join(folder, "shots"))).toBe(false);
     const record = readFileSync(join(folder, "scan.json"), "utf8");
     expect(record).not.toMatch(/"shot"|"noShot"/);
+    expect(readFileSync(join(folder, "report.html"), "utf8")).not.toContain("<img");
+  });
+
+  it("takes none with shots: false in the config file", { timeout: 120_000 }, async () => {
+    const config = join(mkdtempSync(join(tmpdir(), "a11y-genie-shots-config-")), "a11y-genie.yaml");
+    made.push(config);
+    writeFileSync(config, "shots: false\npages:\n  - path: /everything.html\n");
+    const out = mkdtempSync(join(tmpdir(), "a11y-genie-shots-"));
+    made.push(out);
+    const r = await run(["scan", server.url(""), "--config", config, "--out", out]);
+    expect(r.stderr).not.toMatch(/^Error/m);
+    const [site] = readdirSync(out);
+    const [time] = readdirSync(join(out, site ?? ""));
+    const folder = join(out, site ?? "", time ?? "");
+    expect(existsSync(join(folder, "shots"))).toBe(false);
+    expect(readFileSync(join(folder, "scan.json"), "utf8")).not.toMatch(/"shot"|"noShot"/);
     expect(readFileSync(join(folder, "report.html"), "utf8")).not.toContain("<img");
   });
 

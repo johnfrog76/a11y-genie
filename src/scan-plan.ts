@@ -25,6 +25,8 @@ export interface ScanPlan {
   pages: PageSpec[];
   /** The config file's workflows, to narrate after the pages; none without `--config`. */
   workflows: WorkflowSpec[];
+  /** False when the config file says `shots: false`; `--no-shots` is the command's own. */
+  shots: boolean;
 }
 
 /** Each `--states` value parsed, with a name given twice refused. */
@@ -53,6 +55,7 @@ export function planScan(input: PlanInput): ScanPlan {
       url: input.url,
       pages: [{ url: input.url, states: parseStateFlags(input.states) }],
       workflows: [],
+      shots: true,
     };
   }
   if (input.states.length > 0) {
@@ -90,5 +93,5 @@ export function planScan(input: PlanInput): ScanPlan {
     return { name: flow.name, page: flow.page, steps: flow.steps };
   });
   const first = pages[0] as PageSpec;
-  return { url: first.url, pages, workflows };
+  return { url: first.url, pages, workflows, shots: config.shots };
 }
