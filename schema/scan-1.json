@@ -155,7 +155,7 @@
     },
     "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
     "needsReview": { "type": "array", "items": { "$ref": "#/$defs/needsReview" } },
-    "ignored": { "type": "array" },
+    "ignored": { "type": "array", "items": { "$ref": "#/$defs/ignored" } },
     "workflows": { "type": "array", "items": { "$ref": "#/$defs/workflow" } },
     "checklist": { "type": "null" },
     "cannotSee": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
@@ -324,6 +324,19 @@
         "fixedElements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/element" } },
         "fixedCut": { "type": "integer", "minimum": 1 },
         "unverified": { "const": true }
+      }
+    },
+    "ignored": {
+      "description": "Added in 1.11: a finding a person set aside with a11y-genie ignore. finding is the finding as this scan found it; on a check, an ignored finding of the baseline found no longer has no finding and status fixed.",
+      "type": "object",
+      "required": ["id", "reason", "date", "scan"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "scan": { "type": "string", "minLength": 1 },
+        "finding": { "$ref": "#/$defs/finding" },
+        "status": { "enum": ["fixed"] }
       }
     },
     "needsReview": {

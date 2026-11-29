@@ -294,6 +294,6 @@ describe.skipIf(!hasBrowser)("narrate (skipped where the test browser is not ins
     expect(scan.command).toBe("scan");
     expect(scan.workflows).toEqual([]);
     expect(scan.findings.some((finding) => finding.rule.id === "button-name")).toBe(true);
-    expect(normalise(scan).schema).toBe("1.10");
+    expect(normalise(scan).schema).toBe("1.11");
   });
 });

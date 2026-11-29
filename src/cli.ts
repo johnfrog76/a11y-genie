@@ -7,6 +7,7 @@ import { installInterruptHandler } from "./interrupt.js";
 import { printableLine } from "./printable.js";
 import { usePrivateTemp } from "./private-temp.js";
 import { narrateCommand } from "./narrate-command.js";
+import { ignoreCommand } from "./ignore-command.js";
 import { promptCommand } from "./prompt-command.js";
 import { reportCommand } from "./report-command.js";
 import { Refusal, reportFailure } from "./refusal.js";
@@ -38,6 +39,7 @@ Usage:
   a11y-genie cards [<scan> | --site <origin>] --toolkit [--yes] [--refile]
                   [--toolkit-prefix <p>] [--toolkit-space <s>]
   a11y-genie report [<scan> | --site <origin>] [--format md,html]
+  a11y-genie ignore <finding-id> (--reason <text> | --remove) [<scan> | --site <origin>]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -79,8 +81,10 @@ Flags:
                      look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
-  --site <origin>    cards and report: read the latest scan of this site, such as http://localhost:5173,
-                     instead of naming a scan folder
+  --site <origin>    cards, report and ignore: read the latest scan of this site, such as
+                     http://localhost:5173, instead of naming a scan folder
+  --reason <text>    ignore only: why the finding is set aside, one line, at most 500 characters
+  --remove           ignore only: take an ignore back
   --toolkit          cards only: also file each card in ToolKit, through its own NewPrompt, worst first.
                      It asks once before filing, and files nothing already filed in that Space
   --yes              cards --toolkit: file without asking (needed when there is no terminal)
@@ -129,6 +133,13 @@ Commands:
              version of A11y Genie: no browser, no network, nothing scanned. <scan> and --site are as for
              cards. scan.json is never written again. Exit 0. Exit 2: a refusal, and nothing is written.
 
+  ignore     set one finding of a site aside, with a reason: a11y-genie ignore <finding-id> --reason <text>.
+             From the next scan or check it never changes the exit and gets no card, and every report lists
+             it under Ignored with its reason and its age. --remove takes it back. Meant for a person: it
+             refuses with no terminal, which stops a plain CI step or a piped run, though a terminal does not
+             prove a person is there. <scan> and --site are as for cards. Exit 0. Exit 2: a refusal, and
+             nothing is written.
+
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;
              --json prints them as one JSON document (docs/JSON.md). It needs no browser and no network.
@@ -143,7 +154,6 @@ written), 3 something unexpected, 129 terminal closed, 130 Ctrl-C, 143 kill. Adv
 
 Commands (coming, none works yet):
   checklist  the questions a scan cannot answer
-  ignore     set a finding aside, with a reason and a date
 `;
 
 const HELP_HINT = "run a11y-genie --help to see what exists so far.";
@@ -172,6 +182,7 @@ async function main(args: string[]): Promise<void> {
   if (args[0] === "narrate") return narrateCommand(args.slice(1), HELP_HINT);
   if (args[0] === "cards") return cardsCommand(args.slice(1), HELP_HINT);
   if (args[0] === "report") return reportCommand(args.slice(1), HELP_HINT);
+  if (args[0] === "ignore") return ignoreCommand(args.slice(1), HELP_HINT);
   if (args[0] === "rules") return rulesCommand(args.slice(1), HELP_HINT);
   if (args[0] === "prompt") return promptCommand(args.slice(1), HELP_HINT);
   throw new Refusal(`unknown command or flag: ${printableLine(args[0] ?? "").slice(0, 80)}`, HELP_HINT);

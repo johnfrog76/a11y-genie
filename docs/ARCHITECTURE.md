@@ -1221,6 +1221,35 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   browser. The never-claim test reads every golden card, and every card made from a golden record, in its strict
   mode.
 
+## Ignores (`src/ignore-command.ts`, `src/ignored-ledger.ts`, `src/ignores.ts`)
+
+A person can set one finding of a site aside, with a reason. From the next `scan` or `check` it never changes the
+exit, gets no card, and is listed under *Ignored* in every report, never dropped.
+
+- **The ledger.** `ignored.json`, in the site's folder beside its scan folders and `filed.json`: `{ id, reason,
+  date, scan }` per ignore, keyed by the finding's id alone, so a new element under the same rule on the same page
+  stays ignored; the report lists every element the scan found, so the new one is seen. No expiry: every report
+  says how long before that scan it was set. `--remove` takes one back. Read as untrusted input, as `filed.json`
+  is, and written whole, by rename.
+- **Meant for a person, never silent.** `ignore` refuses with no terminal (stdin and stdout both a terminal), and
+  nothing overrides it, so a plain CI step or a piped run cannot use it. It is a speed bump, not a boundary: a
+  process given a pseudo-terminal gets through (`script` gives one), and `ignored.json` is a file that `scan` and `check`
+  believe, so anything that can write the scans folder or `--out` sets a finding aside with no command
+  (*KNOWN-GAPS.md*, G9). What holds is that an ignore is never silent: every report lists it under *Ignored*. The
+  prompt file tells an agent never to run it. The arguments are checked first, so a mistyped command is told what is
+  wrong with it before it is told it needs a terminal.
+- **From the next scan.** `ignore` never writes a `scan.json`, which is the record of what a scan found. `scan` and
+  `check` read the site's `ignored.json` before they scan (so a ledger that does not read is refused before anything
+  runs) and `applyIgnores` moves those findings from `findings` to `ignored`, with the counts and the exit read
+  again. The finding must be one the scan found, or one already ignored.
+- **Against an earlier scan.** `scan` takes the ignored findings out of the previous scan before it says what is new
+  and fixed, and `check` out of the baseline before it compares, so an ignored finding is never new, still open or
+  fixed, and never fails a check. One the baseline had and the check no longer finds is listed under *Ignored* as
+  fixed (`fixedIgnores`).
+- **Tests.** `test/unit/ignores.test.ts` (moving, counting, the exit, no card, the earlier scan, both reports);
+  `test/cli/ignore.test.ts` (every refusal, the no-terminal one as a command, and what a person gets in-process);
+  `test/cli/ignore-scan.test.ts` (a real scan and check with an `ignored.json`, and a ledger that does not read).
+
 ## Reports again (`src/report-command.ts`)
 
 `a11y-genie report` writes `report.md` and `report.html` again from a stored `scan.json`, with the renderers of the

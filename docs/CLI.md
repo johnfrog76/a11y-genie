@@ -27,10 +27,11 @@ nothing scanned or written.
 | [`narrate`](#narrate) | Presses the keys of a flow and writes what a screen reader would say after each | yes |
 | [`cards`](#cards) | Writes one card per finding of a stored scan, worst first | no |
 | [`report`](#report) | Writes `report.md` and `report.html` again from a stored scan | no |
+| [`ignore`](#ignore) | Sets one finding of a site aside, with a reason; a person's decision | no |
 | [`rules`](#rules) | Lists every rule A11y Genie runs | no |
 | [`prompt`](#prompt) | Prints the prompt file for a coding agent | no |
 
-`--help` also names two commands marked *coming, none works yet*. They are not documented here.
+`--help` also names one command marked *coming, none works yet*. It is not documented here.
 
 ### `scan`
 
@@ -158,6 +159,38 @@ a11y-genie report --site http://localhost:5173 --format html
 since `scan.json` is the record the reports are made from and is never written again. The reports it writes
 replace those in the folder. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 
+### `ignore`
+
+Sets one finding of a site aside, with a reason, or takes an ignore back. From the next `scan` or `check`, an
+ignored finding never changes the exit and gets no card, and every report lists it under *Ignored*, with its reason,
+how long ago it was set, and every element the scan found, so a new element under the same rule is seen.
+
+```sh
+a11y-genie ignore <finding-id> --reason <text> [<scan> | --site <origin>]
+a11y-genie ignore <finding-id> --remove [<scan> | --site <origin>]
+```
+
+```sh
+a11y-genie ignore "axe/color-contrast@home" --reason "the vendor widget is replaced in March"
+a11y-genie ignore "axe/color-contrast@home" --remove
+```
+
+The id is a finding's, as `report.md` and `scan.json` give it (`<source>/<rule>@<page key>`), and the scan must have
+found it. `<scan>` and `--site` are as for `cards`. The ignore goes into `ignored.json`, in the site's folder beside
+its scan folders, keyed by the id alone; it has no expiry. A stored `scan.json` is never written again, so an
+ignore counts from the next scan or check.
+
+**An ignore is meant to be a person's decision, and it is never silent.** With no terminal, `ignore` refuses, and
+nothing overrides that, so a plain CI step or a piped run cannot use it. A terminal does not prove a person is
+there, though: a process given a pseudo-terminal gets through. And an ignore is an entry in `ignored.json`, a file in the
+scans folder: whoever can write that folder can add one, by the command or by hand. It is not a security boundary
+([KNOWN-GAPS.md](KNOWN-GAPS.md), G9). What does hold: an ignored finding is never silent. Every report lists it
+under *Ignored*, with its reason, its age and every element found now. The prompt file tells a coding agent never
+to run `ignore`. In CI, keep the scans folder (or `--out`) where a pull request cannot write it, or, where
+`ignored.json` is committed, review it like code.
+
+Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
+
 ### `rules`
 
 Lists every rule A11y Genie runs: axe-core's, at the version it pins, and its own `genie/` rules, each with its
@@ -213,7 +246,9 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--same-origin` | none | off | Abort every request to an origin other than the page's own, and say so in the report. Some of the page's content may then be missing. Not stopped: a WebSocket opened from a dedicated worker, a shared worker's requests, and WebRTC ([SECURITY.md](../SECURITY.md), *Known gaps*) | scan, check, narrate |
 | `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded. For `cards`, ToolKit is not looked for | scan, check, narrate, cards |
 | `--commit` | a sha, tag or branch name | `GITHUB_SHA` when it is set | The commit the scan is of, recorded in `scan.json`. Letters, digits, `.`, `_`, `/` and `-`, up to 100 | scan, check, narrate |
-| `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report |
+| `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report, ignore |
+| `--reason` | one line, at most 500 characters | none, required to set a finding aside | Why the finding is set aside, for whoever reads the report | ignore |
+| `--remove` | none | off | Take an ignore back | ignore |
 | `--toolkit` | none | off | Also file each card in ToolKit, through its own `NewPrompt`, worst first; it asks once, and files nothing already on `filed.json` for that Space | cards |
 | `--yes` | none | off | With `--toolkit`: file without asking. Needed when there is no terminal | cards |
 | `--refile` | none | off | With `--toolkit`: file again the cards already filed in that Space | cards |

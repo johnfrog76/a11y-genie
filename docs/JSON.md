@@ -106,7 +106,8 @@ valid too. 1.8 added `stopsCut` on a walk (below); a 1.7 record has none, and is
 walk's `cycled` end and its `cycleFrom` (below), the findings `genie/keyboard-trap` and
 `genie/focus-not-returned`, and the `cannotSee` line for a native modal dialog; a 1.8 record has none of them,
 and is still valid too. 1.10 filled `workflows` (*Narrated flows*, below), added `command: "narrate"` and the
-finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still valid too.
+finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still valid too. 1.11 filled `ignored`
+(below); a 1.10 record has `ignored: []`, and is still valid too.
 
 | Field | What it holds |
 | --- | --- |
@@ -124,7 +125,7 @@ finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still val
 | `summary` | Violations by impact (`critical`, `serious`, `moderate`, `minor`), `advice`, `needsReview` and `notScanned` counts (a page or state not scanned, and, from 1.10, a flow not narrated to its end). On a `check`, the impact and `advice` counts are of the findings still open (`new` and `still`), and `new`, `still` and `fixed` count the findings of each status. On a `scan` of a site scanned before, `sincePrevious` (below) |
 | `findings` | Worst first. Each is a finding as above, plus `title`, `plain`, `fix`, `status`, `elementsCut` when some elements are not listed, and, on each element, `states`: the names of the states the element was found in, in the order the states were asked for, `default` first (`["default"]` for a page scanned in one state). Each element's `html` is cut to 160 characters, with `…` where it was cut |
 | `needsReview` | Worst first, as above; each element has `reason` and `states`, and the item has `elementsCut` when some are not listed |
-| `ignored` | `[]` until that feature exists |
+| `ignored` | Added in 1.11. The findings a person set aside with `a11y-genie ignore`, read from the site's `ignored.json`: each `{ id, reason, date, scan, finding }`, `finding` being the finding as this scan found it, every element listed. They are not in `findings`, never change the exit or the counts in `summary`, and get no card. On a `check`, an ignored finding of the baseline that the check no longer finds has no `finding` and is `status: "fixed"` |
 | `workflows` | Added in 1.10. The narrated flows, in the order they ran: see *Narrated flows* below. `[]` when none was asked for |
 | `checklist` | `null` until the checklist exists |
 | `cannotSee` | What a scan cannot see: the same lines that end `report.md`. The fixed list, then, from 1.9, one line for each page where a native `dialog` was open by `showModal()`, naming the page and its states, which the trap check does not walk (docs/ARCHITECTURE.md, *The keyboard trap*). A page without one adds nothing |
@@ -458,6 +459,31 @@ read as the last scan, since its name is not a start time, and it is safe to del
 `a11y-genie cards` adds `cards/<name>.md` to a scan folder: one card per finding still open, a Markdown file whose
 name is made from the finding's id (docs/ARCHITECTURE.md, *Cards*, has the card's shape and the name). A scan
 folder holds them only after `cards` has run on it; `scan` and `check` never write them.
+
+## `ignored.json` (`src/ignored-ledger.ts`)
+
+The findings a person set aside with `a11y-genie ignore`, in the site's folder beside its scan folders
+(`<scans>/<origin key>/ignored.json`):
+
+```json
+{
+  "kind": "a11y-genie-ignored",
+  "version": 1,
+  "ignored": [
+    { "id": "axe/color-contrast@home", "reason": "the vendor widget is replaced in March", "date": "2026-11-19", "scan": "2026-11-19T20-14-03Z" }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The finding's id, the key: the finding is ignored whatever its elements become. |
+| `reason` | Why, in the person's words: one line, at most 500 characters. |
+| `date` | The day it was set, `YYYY-MM-DD`, in UTC. No expiry; every report shows how long ago. |
+| `scan` | The scan folder it was set against. |
+
+`scan` and `check` read it before they scan; a file of another `kind` or `version`, over 5 MB, or with a field that
+does not read, is a refusal, and it is never overwritten.
 
 ## `filed.json` (`src/filed-ledger.ts`)
 

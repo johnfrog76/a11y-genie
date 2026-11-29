@@ -15,6 +15,7 @@ has chosen to keep for now).
 | [G6](#g6-a-page-can-tamper-with-the-scan) | A page can tamper with the scan | Accepted |
 | [G7](#g7-a-public-name-can-point-at-a-private-address) | A public name can point at a private address | Accepted |
 | [G8](#g8-the-skip-link-check-does-not-count-inside-closed-shadow-roots) | The skip-link check does not count inside closed shadow roots | Accepted |
+| [G9](#g9-an-ignore-is-a-file-not-a-boundary) | An ignore is a file, not a boundary | Accepted |
 
 Gaps G6 and G7 are security limits. [SECURITY.md](../SECURITY.md) lists them too, with two more of the same kind
 (below), and says how to report a way around one of A11y Genie's promises that is not on the list.
@@ -98,6 +99,18 @@ roots counts few or none. Below five, the check does not run, so there is no fin
 skipped. A page like that can lack a skip link and still get no finding. The keyboard walk cannot read inside a
 closed shadow root either. [CHECKS.md](CHECKS.md) (`genie/skip-link`) says what the check does.
 
+## G9: an ignore is a file, not a boundary
+
+**Status: accepted.** `a11y-genie ignore` is meant for a person: it refuses with no terminal, which stops a plain CI
+step or a piped run. That is a speed bump, not proof. A process given a pseudo-terminal gets through with nobody there,
+and many agent harnesses and some CI runners give their commands one. And an ignore is an entry in `ignored.json`, a
+file in the site's folder under the scans folder (or `--out`): `scan` and `check` believe it, and it changes their
+exit, so whoever can write that folder can add an ignore, by the command or by hand.
+
+What holds: an ignored finding is never silent. Every report lists it under *Ignored*, with its reason, its age and
+every element the scan found. What you can do in CI: keep the scans folder, or `--out`, where a pull request cannot
+write it; or, where `ignored.json` is committed, review it like code.
+
 ## Two more security limits
 
 [SECURITY.md](../SECURITY.md) lists these as known gaps too. They belong to the private-network rule, and to
@@ -120,9 +133,8 @@ These are planned and not built yet. Each one comes off this list in the same ch
 - **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
-- **The checklist and ignores.** A guided checklist of the questions a scan cannot answer, asked page by page
-  with your answers kept on the scan; and a way to set a finding aside with a reason, which every report still
-  shows.
+- **The checklist.** A guided checklist of the questions a scan cannot answer, asked page by page with your
+  answers kept on the scan.
 - **npm.** A11y Genie is not on npm yet, so `npx a11y-genie` does not work. Until it is, build it from a clone
   (the [README](../README.md), *Quick start*).
 

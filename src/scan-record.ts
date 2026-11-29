@@ -37,7 +37,7 @@ import type { Walk } from "./walk.js";
  * what each said, the file of its transcript, and the finding `genie/unnamed-step`; and `command: "narrate"`. A 1.9
  * record has `workflows: []`.
  */
-export const SCHEMA_VERSION = "1.10";
+export const SCHEMA_VERSION = "1.11";
 
 /**
  * What a scan cannot see: the questions a person has to answer, because automated rules cannot. Fixed
@@ -193,7 +193,8 @@ export interface ScanRecord {
   };
   findings: RecordFinding[];
   needsReview: RecordNeedsReview[];
-  ignored: unknown[];
+  /** Added in 1.11: the findings a person set aside with `a11y-genie ignore` (src/ignores.ts). */
+  ignored: RecordIgnored[];
   workflows: RecordWorkflow[];
   checklist: null;
   cannotSee: string[];
@@ -209,6 +210,20 @@ export interface ScanRecord {
     /** The states the baseline asked for and did not scan, by page: a finding found only there reads unverified. */
     notScanned?: { page: string; state: string }[];
   };
+}
+
+/**
+ * A finding a person set aside: the ignore's id, reason, day and scan, and the finding as this scan found it, every
+ * element listed, so a new element under an ignored rule is seen and not hidden. On a `check`, an ignored finding of
+ * the baseline that is no longer found has no `finding` and is `fixed`.
+ */
+export interface RecordIgnored {
+  id: string;
+  reason: string;
+  date: string;
+  scan: string;
+  finding?: RecordFinding;
+  status?: "fixed";
 }
 
 /** Plain `scan` against the site's previous scan: findings new since it, and findings of it not found now. */

@@ -136,7 +136,8 @@ A round is: work some findings, then rescan once. Rounds are counted by rescans.
   `role="none"` to hide a failing element from the rules. No removing or hiding content (`display: none`,
   `visibility: hidden`) so the rule has nothing to look at.
 - **Never suppress a rule.** No rule-disabling comment, no changed `--tags`, `--fail-on`, `--states` or config,
-  and no setting a finding aside. Setting a finding aside is a person's call, made with a reason.
+  and no setting a finding aside: never run `a11y-genie ignore`. Setting a finding aside is a person's call,
+  made with a reason, and the command refuses without a terminal.
 - **Only what the finding names.** No refactors, no renames, no tidying nearby. A reviewer should be able to
   see why each line changed.
 - **A fix is proved only by a rescan.** Until `check` reads it `fixed`, it is a change, not a fix. Don't say
