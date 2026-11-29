@@ -130,6 +130,15 @@ describe("a11y-genie ignore, for a person at a terminal", () => {
     expect(existsSync(join(site, IGNORED_FILE))).toBe(false);
   });
 
+  // #285: a checklist Fail's id is shown in the reports, but it is a person's answer, changed by the checklist.
+  it("refuses a checklist Fail's id, and says to run checklist again", () => {
+    const { folder, site } = scan();
+    expect(() => ignoreCommand(["manual/color-alone@home", folder, "--reason", "x"], "hint", person)).toThrow(
+      /^manual\/color-alone@home is a checklist answer: run checklist again to change it\.$/,
+    );
+    expect(existsSync(join(site, IGNORED_FILE))).toBe(false);
+  });
+
   it("refuses an ignored.json that does not read, and leaves it as it is", () => {
     const { folder, site } = scan();
     writeFileSync(join(site, IGNORED_FILE), "{not json");
