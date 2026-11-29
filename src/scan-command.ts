@@ -28,7 +28,7 @@ import { DEFAULT_FAIL_ON, parseFailOn, parseTags } from "./rule-flags.js";
 import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
 import { planScan, type ScanPlan } from "./scan-plan.js";
-import { originOf, type RecordFinding, scanJson, type ScanRecord } from "./scan-record.js";
+import { originOf, type RecordFinding, scanJson, type ScanRecord, wasRedirected } from "./scan-record.js";
 import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.js";
 
 const SERVE_HINT =
@@ -349,7 +349,7 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
     lines.push(`${carried.length} ${found > 0 ? "more " : ""}still open, not checked this time.`);
   }
   for (const page of record.pages) {
-    if (page.requestedUrl !== undefined && page.url !== page.requestedUrl) {
+    if (page.requestedUrl !== undefined && wasRedirected(page)) {
       lines.push(`It was redirected from ${page.requestedUrl} to ${page.url}.`);
     }
     const stopped = page.stopped ?? [];

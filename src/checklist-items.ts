@@ -73,7 +73,7 @@ export const CHECKLIST_ITEMS: readonly ChecklistItem[] = Object.freeze([
   {
     id: "color-alone",
     wcag: ["1.4.1"],
-    question: "Is anything shown by color alone?",
+    question: "Is everything shown by more than color alone?",
     cannotSee: "Whether anything is shown by color alone (WCAG 1.4.1).",
     words: {
       title: "Shown by color alone",

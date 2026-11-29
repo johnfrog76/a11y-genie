@@ -1,8 +1,8 @@
-# Headings should not be empty on everything.html
+# Empty heading on everything.html
 
 **Type:** Bug
 
-**Rule:** `empty-heading` (axe-core 0.0.0).
+**Rule:** `axe/empty-heading` (axe-core 0.0.0).
 **Impact:** minor. **Page:** everything.html (`/everything.html`), in default.
 
 A heading has no text. A screen reader still announces it as a heading, so a person moving through the page by its headings lands on an empty one.

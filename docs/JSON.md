@@ -383,7 +383,8 @@ found, and each page not scanned with its reason); the findings worst first, eac
 `src/plain.ts` (axe-core's `help` for a rule it has no words for), with its rule, a *What's wrong* line
 with its `plain` where that differs from the title, its WCAG criteria each named in plain words (such as `1.4.3 Contrast (Minimum): text must stand out
 from its background`, from `src/plain.ts`, or the number alone for a criterion it has no words for; an advice
-finding gives them as context, since advice is never a WCAG failure), page, fix and elements (with how many are
+finding gives them as context, since advice is never a WCAG failure), page, its *Finding id* (the id `ignore`
+takes), fix and elements (with how many are
 not listed, when some were cut; a contrast element also has a `Colours:` line naming the pair, such as
 `#9a9a9a on #ffffff, 2.81, needs 4.5`, from the record's numbers; and each element says what axe-core or the
 check said about it, where that was not already said above it; once compared, its `Status:`, each element marked
@@ -641,7 +642,7 @@ The 11 items, in the order the checklist asks them:
 | `focus-indicator` | Is the focus indicator easy to see against every background it lands on? | 2.4.7, 1.4.11 |
 | `alt-text` | Does every image's alternative text say what the image is for? | 1.1.1 |
 | `headings-labels` | Do headings and labels describe what follows them? | 2.4.6 |
-| `color-alone` | Is anything shown by color alone? | 1.4.1 |
+| `color-alone` | Is everything shown by more than color alone? | 1.4.1 |
 | `zoom-200` | Zoom to 200%: is everything still readable and usable? | 1.4.4 |
 | `reflow-320` | At 320 px wide, does the page work without scrolling sideways? | 1.4.10 |
 | `error-messages` | Do error messages say which field and how to fix it? | 3.3.1, 3.3.3 |

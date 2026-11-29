@@ -1,8 +1,8 @@
-# Heading levels should only increase by one on everything.html
+# Heading that skips a level on everything.html
 
 **Type:** Bug
 
-**Rule:** `heading-order` (axe-core 0.0.0).
+**Rule:** `axe/heading-order` (axe-core 0.0.0).
 **Impact:** moderate. **Page:** everything.html (`/everything.html`), in default.
 
 A heading skips a level, such as an h2 followed by an h4, so a person who reads the page's outline through its headings finds a gap in the outline.

@@ -18,6 +18,7 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
 - Rule: `axe/landmark-one-main` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/landmark-one-main?application=playwright>)
 - What's wrong: The page has no main landmark, so a screen-reader user cannot jump straight to its main content.
 - Page: `no-landmarks.html`
+- Finding id: `axe/landmark-one-main@no-landmarks.html`
 - Kind: violation
 - Fix: Put the page's own content, everything but its header, navigation and footer, inside one main element.
 - Elements: 1
@@ -45,6 +46,7 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
 - What's wrong: The page has no landmarks at all: no header, navigation, main or footer region. A screen-reader user cannot jump between its parts and has to go through it from the top.
 - WCAG: 1.3.1 Info and Relationships: the structure people see, such as headings, lists and regions, must be in the code too; 2.4.1 Bypass Blocks: there must be a way past content repeated on every page
 - Page: `no-landmarks.html`
+- Finding id: `genie/no-landmarks@no-landmarks.html`
 - Kind: violation
 - Fix: Put the page's own content in a main element, and use header, nav and footer for its banner, its navigation and its footer.
 - Elements: 1
@@ -71,6 +73,7 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
 - Rule: `axe/region` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/region?application=playwright>)
 - What's wrong: Some content sits outside every landmark, so a screen-reader user who moves through the page by its landmarks can miss it.
 - Page: `no-landmarks.html`
+- Finding id: `axe/region@no-landmarks.html`
 - Kind: violation
 - Fix: Put all of the page's content inside landmarks: header, nav, main, aside or footer. Content that belongs to none of the others goes in main.
 - Elements: 2
@@ -106,9 +109,9 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Document should have one main landmark on no-landmarks.html (`cards/axe-landmark-one-main-no-landmarks.html-c880b2e8.md`)
-2. Bug: The page has no landmarks: no banner, navigation, main or contentinfo on no-landmarks.html (`cards/genie-no-landmarks-no-landmarks.html-66bda6e2.md`)
-3. Bug: All page content should be contained by landmarks on no-landmarks.html (`cards/axe-region-no-landmarks.html-19e45890.md`)
+1. Bug: No main landmark on no-landmarks.html (`cards/axe-landmark-one-main-no-landmarks.html-c880b2e8.md`)
+2. Bug: No landmarks at all on no-landmarks.html (`cards/genie-no-landmarks-no-landmarks.html-66bda6e2.md`)
+3. Bug: Content outside every landmark on no-landmarks.html (`cards/axe-region-no-landmarks.html-19e45890.md`)
 
 ## What this scan cannot see
 
