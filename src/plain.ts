@@ -10,6 +10,7 @@
  * words*) says how to add a rule's wording.
  */
 
+import { CHECKLIST_ITEMS } from "./checklist-items.js";
 import type { FindingKind, Rule } from "./finding.js";
 
 /** A finding's words. */
@@ -33,7 +34,8 @@ export interface RuleWording extends Wording {
 
 /**
  * The words of each rule, by `<source>/<id>`. Every `genie/*` rule has an entry (a test reads the registry), and
- * so does every axe-core rule a fixture page hits, and `link-name`, which has an entry beside `button-name`.
+ * so does every axe-core rule a fixture page hits, and `link-name`, which has an entry beside `button-name`, and every
+ * checklist item, as `manual/<id>`.
  */
 export const RULE_WORDING: Readonly<Record<string, RuleWording>> = Object.freeze({
   "axe/button-name": {
@@ -161,6 +163,8 @@ export const RULE_WORDING: Readonly<Record<string, RuleWording>> = Object.freeze
       fix: 'Make the first thing on the page a link to the main content, such as href="#main" with id="main" on the main element, shown when it gets focus.',
     },
   },
+  // The checklist's items: a Fail is a finding of `manual/<id>` (src/checklist-items.ts holds the words).
+  ...Object.fromEntries(CHECKLIST_ITEMS.map((item) => [`manual/${item.id}`, item.words])),
 });
 
 /** A WCAG success criterion's name, and what it asks, in plain words. */

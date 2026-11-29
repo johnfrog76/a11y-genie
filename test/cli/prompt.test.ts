@@ -18,12 +18,11 @@ function run(args: string[], cwd?: string): { status: number | null; stdout: Buf
   return { status: r.status, stdout: r.stdout, stderr: r.stderr.toString("utf8") };
 }
 
-/** The part of `--help` that describes what works today: everything above the commands still coming. */
+/** `--help`, which describes only what works: no command is listed as coming any more. */
 function helpOfWhatExists(): string {
   const help = run(["--help"]).stdout.toString("utf8");
-  const coming = help.indexOf("Commands (coming");
-  expect(coming).toBeGreaterThan(0);
-  return help.slice(0, coming);
+  expect(help).not.toContain("Commands (coming");
+  return help;
 }
 
 interface Schema {

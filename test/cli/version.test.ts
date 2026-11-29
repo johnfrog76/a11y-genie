@@ -26,10 +26,22 @@ describe("a11y-genie --version", () => {
     }
   });
 
-  it("--help names the verbs as coming", () => {
+  it("--help names every command, and none as coming", () => {
     const out = execFileSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
-    expect(out).toContain("coming");
-    expect(out).toContain("scan");
+    expect(out).not.toContain("coming");
+    for (const command of [
+      "scan",
+      "check",
+      "narrate",
+      "cards",
+      "report",
+      "ignore",
+      "checklist",
+      "rules",
+      "prompt",
+    ]) {
+      expect(out).toContain(`\n  a11y-genie ${command}`);
+    }
   });
 
   it("--help prints the same help anywhere on the line, and exits 0", () => {

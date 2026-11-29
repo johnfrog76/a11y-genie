@@ -54,7 +54,7 @@ One card per finding, worst first. `a11y-genie cards` writes them into the `card
 
 ## What this scan cannot see
 
-Automated rules find only some problems. A person has to check what they cannot. The guided checklist (`a11y-genie checklist`) is planned and does not exist yet; until it does, ask these questions by hand:
+Automated rules find only some problems. A person has to check what they cannot: `a11y-genie checklist` asks these questions page by page, and keeps the answers beside this scan.
 
 - Whether focus follows the reading order when you press Tab (WCAG 2.4.3).
 - Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).

@@ -1,0 +1,22 @@
+{
+  "kind": "a11y-genie-checklist",
+  "version": 1,
+  "answers": [
+    { "page": "everything.html", "item": "focus-order", "answer": "pass", "date": "2026-11-28" },
+    {
+      "page": "everything.html",
+      "item": "colour-alone",
+      "answer": "fail",
+      "note": "The sale price is shown only in red.",
+      "date": "2026-11-28"
+    },
+    {
+      "page": "everything.html",
+      "item": "captions",
+      "answer": "not-applicable",
+      "note": "The page has no video or audio.",
+      "date": "2026-11-28"
+    },
+    { "page": "everything.html", "item": "screen-reader", "answer": "skip", "date": "2026-11-28" }
+  ]
+}

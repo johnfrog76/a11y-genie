@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { checklistItem } from "../../src/checklist-items.js";
 import { genieRules } from "../../src/genie-rules.js";
 import { wcagCriteria } from "../../src/map-axe.js";
 import {
@@ -75,8 +76,9 @@ describe("the wording table", () => {
     const own = new Set(genieRules().map((entry) => entry.rule.id));
     for (const key of Object.keys(RULE_WORDING)) {
       const [source, id] = key.split("/") as [string, string];
-      expect(["axe", "genie"], key).toContain(source);
+      expect(["axe", "genie", "manual"], key).toContain(source);
       if (source === "genie") expect(own.has(id), key).toBe(true);
+      else if (source === "manual") expect(checklistItem(id), key).toBeDefined();
       else expect(AXE_RULES.has(id), key).toBe(true);
     }
   });

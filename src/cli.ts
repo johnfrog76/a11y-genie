@@ -2,6 +2,7 @@
 import { shouldShowBanner, withBanner } from "./banner.js";
 import { cardsCommand } from "./cards-command.js";
 import { checkCommand } from "./check-command.js";
+import { checklistCommand } from "./checklist-command.js";
 import { packageInfo } from "./package-info.js";
 import { installInterruptHandler } from "./interrupt.js";
 import { printableLine } from "./printable.js";
@@ -40,6 +41,7 @@ Usage:
                   [--toolkit-prefix <p>] [--toolkit-space <s>]
   a11y-genie report [<scan> | --site <origin>] [--format md,html]
   a11y-genie ignore <finding-id> (--reason <text> | --remove) [<scan> | --site <origin>]
+  a11y-genie checklist [<scan> | --site <origin>] [--answers <file>]
 
 Flags:
   --states           a state of the page beside the default one, as "<name>: <steps>" (steps are
@@ -81,10 +83,12 @@ Flags:
                      look for ToolKit
   --commit <sha>     the commit the scan is of, recorded in scan.json; default GITHUB_SHA when it is set
   --baseline <scan>  check only: the scan.json to compare with, or the scan folder it is in
-  --site <origin>    cards, report and ignore: read the latest scan of this site, such as
+  --site <origin>    cards, report, ignore and checklist: read the latest scan of this site, such as
                      http://localhost:5173, instead of naming a scan folder
   --reason <text>    ignore only: why the finding is set aside, one line, at most 500 characters
   --remove           ignore only: take an ignore back
+  --answers <file>   checklist only: take the answers from this file, the same JSON checklist.json holds,
+                     and ask nothing (needed when there is no terminal)
   --toolkit          cards only: also file each card in ToolKit, through its own NewPrompt, worst first.
                      It asks once before filing, and files nothing already filed in that Space
   --yes              cards --toolkit: file without asking (needed when there is no terminal)
@@ -140,6 +144,14 @@ Commands:
              prove a person is there. <scan> and --site are as for cards. Exit 0. Exit 2: a refusal, and
              nothing is written.
 
+  checklist  ask, page by page, what automated rules cannot answer: 11 questions, each answered Pass,
+             Fail, Not applicable or Skip, with a note, which a Fail needs. The answers are saved in
+             checklist.json in the scan folder after each page, and an earlier answer is offered back.
+             When it finishes it writes report.md and report.html again with the answers in them. Each Fail
+             is a finding at moderate, in the reports and a card; scan.json is never written again, and a
+             Fail never changes a scan's exit. With no terminal it needs --answers. <scan> and --site are as
+             for cards. Exit 0. Exit 2: a refusal, and nothing is written.
+
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;
              --json prints them as one JSON document (docs/JSON.md). It needs no browser and no network.
@@ -151,9 +163,6 @@ Commands:
 Exit codes: 0 no finding at or above --fail-on (for check, no new one), 1 one at or above it (for check,
 a new one) or a page or state not scanned, 2 a refusal (one Error: line and one Hint: line, nothing
 written), 3 something unexpected, 129 terminal closed, 130 Ctrl-C, 143 kill. Advice never changes the exit.
-
-Commands (coming, none works yet):
-  checklist  the questions a scan cannot answer
 `;
 
 const HELP_HINT = "run a11y-genie --help to see what exists so far.";
@@ -183,6 +192,7 @@ async function main(args: string[]): Promise<void> {
   if (args[0] === "cards") return cardsCommand(args.slice(1), HELP_HINT);
   if (args[0] === "report") return reportCommand(args.slice(1), HELP_HINT);
   if (args[0] === "ignore") return ignoreCommand(args.slice(1), HELP_HINT);
+  if (args[0] === "checklist") return checklistCommand(args.slice(1), HELP_HINT);
   if (args[0] === "rules") return rulesCommand(args.slice(1), HELP_HINT);
   if (args[0] === "prompt") return promptCommand(args.slice(1), HELP_HINT);
   throw new Refusal(`unknown command or flag: ${printableLine(args[0] ?? "").slice(0, 80)}`, HELP_HINT);
