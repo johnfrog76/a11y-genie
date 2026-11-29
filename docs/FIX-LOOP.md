@@ -16,8 +16,8 @@ browser and no network. The file is the single source for what the agent does, s
 ## The loop
 
 1. **A baseline.** The agent scans the page with `a11y-genie scan <url> --json` and keeps the result in a
-   folder of the loop's own, outside your source, as the record every rescan is compared with. Two loops on one
-   machine never share it.
+   folder of the loop's own, outside your source, as the record every rescan is compared with, so two loops on one
+   machine do not share it.
 2. **Fix.** It takes the worst open finding and changes the smallest thing in your source that the finding's fix
    names.
 3. **Rescan.** It runs `a11y-genie check --baseline <the first scan> <url>` with the same arguments as the first
