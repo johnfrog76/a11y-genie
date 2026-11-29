@@ -134,8 +134,8 @@ Commands:
              looks for ToolKit, by asking PowerShell, and its last line says what it found. With --toolkit,
              it files each card in ToolKit too, and filed.json, beside the scan folders, remembers each one.
              It needs no browser and no network. Exit 0. Exit 2: a refusal, and nothing is written or
-             filed. Exit 3: something unexpected, such as ToolKit failing; the cards filed before it stay on
-             filed.json. Exit 4: ToolKit refused a card after others were filed.
+             filed. Exit 3: something unexpected, such as ToolKit failing; the cards filed before it stay
+             recorded in filed.json. Exit 4: ToolKit refused a card after others were filed.
 
   report     write report.md and report.html again, in the scan folder, from its scan.json, with this
              version of A11y Genie: no browser, no network, nothing scanned. <scan> and --site are as for
