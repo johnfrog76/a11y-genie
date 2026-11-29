@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TERMINAL_FINDINGS_LISTED } from "../../src/cards.js";
-import { findingLines, type Format } from "../../src/scan-command.js";
+import { findingLines, type Format, type PreparedScan, scanLines } from "../../src/scan-command.js";
 import type { RecordFinding, ScanRecord } from "../../src/scan-record.js";
 
 // The lines `scan` and `check` print under *Found*: each open violation, worst first, at most
@@ -73,5 +73,21 @@ describe("findingLines", () => {
     expect(findingLines(withFindings([{ ...fresh, status: "still" as const }], "check"), [], ALL)[0]).toMatch(
       /\(5 elements\)$/,
     );
+  });
+});
+
+// The needs review count line uses the docs' one name for those items (#270's follow-up).
+describe("the needs review line", () => {
+  const prepared = {
+    failOn: "minor",
+    formats: ALL,
+    plan: { url: golden.pages[0]?.url },
+  } as unknown as PreparedScan;
+
+  it("says how many more need review, by that name", () => {
+    expect(golden.summary.needsReview).toBe(1);
+    expect(scanLines(golden, prepared, "folder")).toContain("1 more needs review.");
+    const two = { ...golden, summary: { ...golden.summary, needsReview: 2 } };
+    expect(scanLines(two, prepared, "folder")).toContain("2 more need review.");
   });
 });
