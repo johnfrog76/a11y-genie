@@ -3,8 +3,10 @@
  * one site aside, with a reason, or takes an ignore back (src/ignored-ledger.ts). It takes effect from the next
  * `scan` or `check`: a stored `scan.json` is the record of what was found, and is never written again.
  *
- * An ignore is a person's decision. With no terminal it refuses, and nothing overrides that, so a coding agent or a
- * CI run cannot set a finding aside: the prompt file tells an agent never to ignore, and the product holds it to that.
+ * An ignore is meant to be a person's decision. With no terminal it refuses, and nothing overrides that: a plain CI
+ * step or a piped run cannot use it. A terminal does not prove a person is there (a pseudo-terminal gets through), and
+ * `ignored.json` is a file anyone who can write the scans folder can change, so this is a speed bump, not a boundary
+ * (docs/KNOWN-GAPS.md, G9). What holds is that an ignore is never silent: every report lists it.
  *
  * The finding must be one the scan found (or one already ignored). The scan is found as `cards` finds it: `<scan>`,
  * `--site`, or the only site (src/baseline.ts).
@@ -77,7 +79,7 @@ export function ignoreCommand(args: string[], helpHint: string, person: Person =
   if (!person.present) {
     throw new Refusal(
       "ignore is a person's decision, and there is no terminal here.",
-      "run it yourself, in a terminal. An agent or a CI run cannot set a finding aside: fix the finding instead.",
+      "run it yourself, in a terminal, or fix the finding instead.",
     );
   }
 

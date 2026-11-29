@@ -180,9 +180,14 @@ found it. `<scan>` and `--site` are as for `cards`. The ignore goes into `ignore
 its scan folders, keyed by the id alone; it has no expiry. A stored `scan.json` is never written again, so an
 ignore counts from the next scan or check.
 
-**An ignore is a person's decision.** With no terminal, `ignore` refuses, and nothing overrides that: a coding agent
-or a CI run cannot set a finding aside. The prompt file tells an agent never to run it, and the product holds it to
-that. In CI, fix the finding, or have a person set it aside where the scans are kept.
+**An ignore is meant to be a person's decision, and it is never silent.** With no terminal, `ignore` refuses, and
+nothing overrides that, so a plain CI step or a piped run cannot use it. A terminal does not prove a person is
+there, though: a process given a pseudo-terminal gets through. And an ignore is an entry in `ignored.json`, a file in the
+scans folder: whoever can write that folder can add one, by the command or by hand. It is not a security boundary
+([KNOWN-GAPS.md](KNOWN-GAPS.md), G9). What does hold: an ignored finding is never silent. Every report lists it
+under *Ignored*, with its reason, its age and every element found now. The prompt file tells a coding agent never
+to run `ignore`. In CI, keep the scans folder (or `--out`) where a pull request cannot write it, or, where
+`ignored.json` is committed, review it like code.
 
 Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 

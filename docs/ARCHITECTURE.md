@@ -1231,10 +1231,13 @@ exit, gets no card, and is listed under *Ignored* in every report, never dropped
   stays ignored; the report lists every element the scan found, so the new one is seen. No expiry: every report
   says how long before that scan it was set. `--remove` takes one back. Read as untrusted input, as `filed.json`
   is, and written whole, by rename.
-- **A person's decision.** `ignore` refuses with no terminal (stdin and stdout both a terminal), and nothing
-  overrides it, so a coding agent or a CI run cannot set a finding aside. The prompt file tells an agent never to
-  run it; this holds the product to the same rule. The arguments are checked first, so a mistyped command is told
-  what is wrong with it before it is told it needs a person.
+- **Meant for a person, never silent.** `ignore` refuses with no terminal (stdin and stdout both a terminal), and
+  nothing overrides it, so a plain CI step or a piped run cannot use it. It is a speed bump, not a boundary: a
+  process given a pseudo-terminal gets through (`script` gives one), and `ignored.json` is a file that `scan` and `check`
+  believe, so anything that can write the scans folder or `--out` sets a finding aside with no command
+  (*KNOWN-GAPS.md*, G9). What holds is that an ignore is never silent: every report lists it under *Ignored*. The
+  prompt file tells an agent never to run it. The arguments are checked first, so a mistyped command is told what is
+  wrong with it before it is told it needs a terminal.
 - **From the next scan.** `ignore` never writes a `scan.json`, which is the record of what a scan found. `scan` and
   `check` read the site's `ignored.json` before they scan (so a ledger that does not read is refused before anything
   runs) and `applyIgnores` moves those findings from `findings` to `ignored`, with the counts and the exit read

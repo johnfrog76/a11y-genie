@@ -135,9 +135,10 @@ Commands:
 
   ignore     set one finding of a site aside, with a reason: a11y-genie ignore <finding-id> --reason <text>.
              From the next scan or check it never changes the exit and gets no card, and every report lists
-             it under Ignored with its reason and its age. --remove takes it back. A person's decision: it
-             refuses with no terminal, so an agent or a CI run cannot ignore. <scan> and --site are as for
-             cards. Exit 0. Exit 2: a refusal, and nothing is written.
+             it under Ignored with its reason and its age. --remove takes it back. Meant for a person: it
+             refuses with no terminal, which stops a plain CI step or a piped run, though a terminal does not
+             prove a person is there. <scan> and --site are as for cards. Exit 0. Exit 2: a refusal, and
+             nothing is written.
 
   rules      list every rule A11y Genie runs: axe-core's, at the version it pins, and its own genie/ rules,
              with impact, WCAG criteria and tags. --tags <list> keeps the rules with one of those tags;

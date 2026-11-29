@@ -162,7 +162,7 @@ browser opens, too.
 | `ignore` with no `--reason` (or only spaces), and no `--remove` | `ignore needs --reason: why this finding is set aside, for whoever reads the report.` | `give one in your own words, such as --reason "the vendor widget is replaced in March"` |
 | `ignore` with both `--reason` and `--remove` | `ignore takes --reason to set a finding aside, or --remove to take it back, and got both.` | `give one of the two.` |
 | A `--reason` over 500 characters, or on more than one line | `--reason is one line of at most 500 characters.` | `give a shorter reason, on one line.` |
-| `ignore` with no terminal (an agent, a pipe, CI) | `ignore is a person's decision, and there is no terminal here.` | `run it yourself, in a terminal. An agent or a CI run cannot set a finding aside: fix the finding instead.` |
+| `ignore` with no terminal (an agent, a pipe, CI) | `ignore is a person's decision, and there is no terminal here.` | `run it yourself, in a terminal, or fix the finding instead.` |
 | `ignore` of an id the scan did not find | `the scan has no finding axe/nothing@home: <folder>` | `give an id from its findings, such as axe/image-alt@home; report.md lists each one.` |
 | `ignore --remove` of an id not ignored | `axe/image-alt@home is not ignored on this site.` | `the ignored findings: …` (or `nothing is ignored on this site.`) |
 | An `ignored.json` over 5 MB, not JSON, not a ledger A11y Genie wrote, or of another version (`ignore`, `scan` and `check`, before anything is scanned) | `ignored.json is not JSON.` (and the like) | `move ignored.json aside to start again, or run the version that wrote it.` |

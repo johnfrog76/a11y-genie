@@ -10,7 +10,7 @@ import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
 import { builtCli } from "../helpers/built-cli.js";
 import { readGolden, readGoldenRecord } from "../helpers/goldens.js";
 
-// `a11y-genie ignore`. Run as a command, it has no terminal here, so it refuses: an agent or a CI run cannot ignore.
+// `a11y-genie ignore`. Run as a command, it has no terminal here, so it refuses, as a plain CI step or a piped run would.
 // What a person at a terminal gets is tested in this process, with `ignoreCommand` told a person is present.
 const cli = builtCli();
 const made: string[] = [];
@@ -53,11 +53,11 @@ function expectRefusal(r: ReturnType<typeof run>, error: RegExp): void {
 }
 
 describe("a11y-genie ignore, as a command", () => {
-  it("refuses with no terminal, and writes nothing: an agent or a CI run cannot ignore", () => {
+  it("refuses with no terminal, and writes nothing: a plain CI step or a piped run cannot use it", () => {
     const { folder, site } = scan();
     const r = run([ID, folder, "--reason", "the vendor widget is replaced in March"]);
     expectRefusal(r, /^Error: ignore is a person's decision, and there is no terminal here\.$/);
-    expect(r.stderr).toContain("An agent or a CI run cannot set a finding aside: fix the finding instead.");
+    expect(r.stderr).toContain("Hint: run it yourself, in a terminal, or fix the finding instead.");
     expect(existsSync(join(site, IGNORED_FILE))).toBe(false);
   });
 
