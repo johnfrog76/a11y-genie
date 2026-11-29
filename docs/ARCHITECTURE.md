@@ -1221,6 +1221,31 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   browser. The never-claim test reads every golden card, and every card made from a golden record, in its strict
   mode.
 
+## Element shots (`src/element-shots.ts`)
+
+A picture of each of a finding's first three elements, as the scan saw it, for `report.html`.
+
+- **When.** Right after axe-core and A11y Genie's own checks have read a state, in that state's page, before its
+  context closes, within the state's own time limit (a shot that would pass it is not taken). `--no-shots` takes
+  none. An element found in several states is pictured from the first state that took one.
+- **What.** The element's box, padded 8 px, cut at the window's edge, with animations off and the caret hidden, at
+  the device's scale, and again at CSS scale if that PNG is over 200 KB. None for `html` or `body` (the finding is
+  about the page), for an element taller than 800 px, for one inside a frame (a locator is built from axe-core's
+  target, through open shadow roots but not into frames), or for one with no box; `noShot` says which.
+- **Where.** In memory, on the record's element under a symbol `JSON.stringify` leaves out, until the scan folder is
+  written: then `shots/<hash>.png`, named by the SHA-256 of its bytes, so the same picture is written once, and
+  `scan.json` records only the path. `report.html` reads each back and writes it in as a `data:` image, so it stays
+  one file that opens from disk; its policy gains `img-src data:` and nothing else. `report.md` links the file;
+  cards carry none. `a11y-genie report` reads `shots/` back as untrusted files: only a path of the shape this tool
+  writes, at most 200 KB, starting as a PNG.
+- **Signed-in pages.** With `--storage-state`, the pictures may show a person's own data. Both reports say so near
+  the top, not only in the footer, since a report is easily forwarded (`options.signedIn`).
+- **Tests.** No screenshot goldens: pixels differ by machine. The goldens name every shot
+  `shots/0000000000000000.png` and show a one-pixel PNG for it (`test/helpers/goldens.ts`).
+  `test/cli/element-shots.test.ts` scans `everything.html`: each shot exists, is a PNG and decodes, the reasons are
+  right, `--no-shots` takes none, and the signed-in line comes before the summary. `test/unit/element-shots.test.ts`
+  holds the reader to its checks.
+
 ## Ignores (`src/ignore-command.ts`, `src/ignored-ledger.ts`, `src/ignores.ts`)
 
 A person can set one finding of a site aside, with a reason. From the next `scan` or `check` it never changes the

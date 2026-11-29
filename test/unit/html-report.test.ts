@@ -4,7 +4,13 @@ import { escapeHtml, linkable, markup } from "../../src/html-escape.js";
 import { REPORT_CSS } from "../../src/html-report-style.js";
 import { contentSecurityPolicy, cspHash, humanTime, renderHtmlReport } from "../../src/html-report.js";
 import { emptyScanSentence, renderReport } from "../../src/report.js";
-import { expectTextGolden, GOLDEN_PAGES, readGolden, readGoldenRecord } from "../helpers/goldens.js";
+import {
+  expectTextGolden,
+  GOLDEN_PAGES,
+  goldenShots,
+  readGolden,
+  readGoldenRecord,
+} from "../helpers/goldens.js";
 import { neverClaimViolations } from "../helpers/never-claim.js";
 import { ALL_HOSTILE, goldenCheckRecord, HOSTILE, hostileRecord } from "../helpers/report-records.js";
 
@@ -12,7 +18,7 @@ import { ALL_HOSTILE, goldenCheckRecord, HOSTILE, hostileRecord } from "../helpe
 const OUR_TAGS = new Set(
   (
     "html head meta title style body a div header p h1 h2 h3 nav ul ol li main section table caption thead " +
-    "tbody tr th td dl dt dd pre code span strong svg rect details summary footer"
+    "tbody tr th td dl dt dd pre code span strong svg rect details summary footer figure img figcaption"
   ).split(" "),
 );
 
@@ -144,10 +150,10 @@ describe("a hostile record's report", () => {
 });
 
 describe("the content security policy", () => {
-  it("allows the one inline style by its hash, no script, and nothing else", () => {
+  it("allows the one inline style by its hash, data: images, no script, and nothing else", () => {
     const hash = createHash("sha256").update(REPORT_CSS, "utf8").digest("base64");
     expect(contentSecurityPolicy([REPORT_CSS])).toBe(
-      `default-src 'none'; style-src 'sha256-${hash}'; script-src 'none'; base-uri 'none'; form-action 'none'`,
+      `default-src 'none'; img-src data:; style-src 'sha256-${hash}'; script-src 'none'; base-uri 'none'; form-action 'none'`,
     );
   });
 
@@ -183,6 +189,10 @@ describe("the content security policy", () => {
       expect(hashes("style-src")).toEqual(styles);
       expect(hashes("script-src")).toEqual(scripts.length === 0 ? ["'none'"] : scripts);
       expect(hashes("default-src")).toEqual(["'none'"]);
+      // Element shots are data: images written into the page, and an image is allowed from nowhere else.
+      expect(hashes("img-src")).toEqual(["data:"]);
+      for (const [, src] of page.matchAll(/<img src="([^"]*)"/g))
+        expect(src).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/);
       // An inline style attribute or event handler would be refused by the policy, so none is written.
       expect([...attributesIn(page)].filter((attr) => attr.startsWith("on") || attr === "style")).toEqual([]);
       expect([...tagsIn(page)].filter((tag) => !OUR_TAGS.has(tag))).toEqual([]);
@@ -275,7 +285,7 @@ describe("what report.html says", () => {
 
   it("a check report gives each finding's status, and what was fixed since the baseline", () => {
     const record = goldenCheckRecord();
-    const page = renderHtmlReport(record);
+    const page = renderHtmlReport(record, goldenShots);
     expectTextGolden("check/report.html", page);
     expect(record.findings.map((finding) => [finding.rule.id, finding.status])).toEqual([
       ["color-contrast", "still"],

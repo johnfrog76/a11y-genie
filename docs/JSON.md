@@ -107,7 +107,8 @@ walk's `cycled` end and its `cycleFrom` (below), the findings `genie/keyboard-tr
 `genie/focus-not-returned`, and the `cannotSee` line for a native modal dialog; a 1.8 record has none of them,
 and is still valid too. 1.10 filled `workflows` (*Narrated flows*, below), added `command: "narrate"` and the
 finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still valid too. 1.11 filled `ignored`
-(below); a 1.10 record has `ignored: []`, and is still valid too.
+(below); a 1.10 record has `ignored: []`, and is still valid too. 1.12 added `shot` and `noShot` on an element
+and `options.signedIn` (below); a 1.11 record has none of them, and is still valid too.
 
 | Field | What it holds |
 | --- | --- |
@@ -172,6 +173,14 @@ Each element's `failure` stays as
 axe-core, or the product's own check, wrote it, newlines included; `report.md` shows it under the element.
 
 `summary` counts findings (one per rule per page), not elements. `toolkit` is not written yet.
+
+**`shot` and `noShot`.** Added in 1.12. On each of a finding's first three elements, unless the scan ran with
+`--no-shots`: `shot` is the element's picture as the scan saw it, padded 8 px, at `shots/<16 hex digits>.png` in the
+scan folder, named by the SHA-256 of its bytes; or `noShot` says why there is none: `page` (the element is `html` or
+`body`), `too-tall` (over 800 pixels), `too-big` (its PNG would be over 200 KB), `in-frame`, or `not-shown` (no box
+when the scan looked). `report.html` shows each picture as a `data:` image; `report.md` links the file. With
+`--storage-state`, `options.signedIn` is `true`, and both reports say near the top that their pictures are of
+signed-in pages.
 
 **`colorPair`.** On an element of a `color-contrast` (or `color-contrast-enhanced`) violation, read from axe-core's
 own check data (*Where the colour data is*, below). It is absent on every other element, and on a *needs review*
@@ -429,7 +438,7 @@ Its words are for people, where `report.md` is read by agents and terminals too:
   forgetting to. Only an `https:` address is a link (a rule's help page); every other address, a page's own
   included, is shown as text, so a `javascript:` or `data:` address is never followed.
 - It makes no claim about a site that a scan cannot back: `test/unit/never-claim.test.ts` reads its goldens.
-- Element screenshots are the HTML report's next part, and are not in it yet.
+- Element shots are `data:` images in the page; its policy allows an image from nowhere else (`img-src data:`).
 
 ## Where a scan is written (`src/scans-folder.ts`)
 

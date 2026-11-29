@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;sha256-SzPJHxJP/ZhGnYZMX/MTbCjD6fSoXykHWS4kDWtNjK0=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;sha256-4kbNPmhkM8yBPRz8mR1/5eivZ7LbNSfonejja+ghvuY=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -340,6 +340,21 @@ footer {
     display: none;
   }
 }
+.shot {
+  margin: 0.5rem 0 0;
+}
+.shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shot figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
 </style>
 </head>
 <body>
@@ -388,6 +403,10 @@ footer {
 <pre><code>&lt;button type=&quot;button&quot;&gt;
         &lt;svg width=&quot;16&quot; height=&quot;16&quot; viewBox=&quot;0 0 16 16&quot; aria-hidden=&quot;true&quot; focusable=&quot;false&quot;&gt;
           &lt;path d=&quot;M2 2h12v12H2z&quot; fill=&quot;#00…</code></pre>
+<figure class="shot">
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="Screenshot of button, as the scan saw it">
+<figcaption>As the scan saw it, with 8 px around it.</figcaption>
+</figure>
 </li>
 </ol>
 <details>

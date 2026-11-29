@@ -12,6 +12,7 @@
 import { statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readScanFile, scanToRead } from "./baseline.js";
+import { shotReader } from "./element-shots.js";
 import { renderHtmlReport } from "./html-report.js";
 import { printable, printableLine } from "./printable.js";
 import { Refusal } from "./refusal.js";
@@ -69,7 +70,7 @@ export function reportCommand(args: string[], helpHint: string): void {
   const written: string[] = [];
   try {
     for (const format of formats) {
-      const text = format === "md" ? renderReport(record) : renderHtmlReport(record);
+      const text = format === "md" ? renderReport(record) : renderHtmlReport(record, shotReader(folder));
       writeFileSync(join(folder, REPORTS[format]), text, "utf8");
       written.push(REPORTS[format]);
     }

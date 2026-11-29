@@ -4,7 +4,7 @@ import { renderHtmlReport } from "../../src/html-report.js";
 import { renderReport } from "../../src/report.js";
 import { parseStateFlags } from "../../src/scan-plan.js";
 import { runScan } from "../../src/run-scan.js";
-import { expectGolden, GOLDEN_PAGES, GOLDEN_STATES, normalise } from "../helpers/goldens.js";
+import { expectGolden, GOLDEN_PAGES, GOLDEN_STATES, goldenShots, normalise } from "../helpers/goldens.js";
 import { testBrowserIsInstalled, guardContext } from "../helpers/browser-guard.js";
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
 import { validate } from "../helpers/json-schema.js";
@@ -52,7 +52,7 @@ describe.skipIf(!hasBrowser)(
       const normal = normalise(record);
       expectGolden(name, "scan.json", `${JSON.stringify(normal, null, 2)}\n`);
       expectGolden(name, "report.md", renderReport(normal));
-      expectGolden(name, "report.html", renderHtmlReport(normal));
+      expectGolden(name, "report.html", renderHtmlReport(normal, goldenShots));
     });
   },
 );

@@ -6,6 +6,7 @@
  * stripped first (src/printable.ts).
  */
 
+import type { NoShot } from "./element-shots.js";
 import { CARDS_DIR, cardsOf } from "./cards.js";
 import { neverScannedLine, unverifiedOf } from "./compare.js";
 import { LIMITS, type Stopped } from "./context.js";
@@ -75,6 +76,30 @@ interface Said {
   text: string;
 }
 
+/** Why an element has no picture, in a person's words; report.html says the same. */
+export const NO_SHOT_WORDS: Record<NoShot, string> = {
+  page: "No picture: the element is the page itself.",
+  "too-tall": "No picture: the element is taller than 800 pixels.",
+  "too-big": "No picture: its picture would be larger than 200 KB.",
+  "in-frame": "No picture: the element is inside a frame.",
+  "not-shown": "No picture: the page did not show the element when the scan looked.",
+};
+
+/**
+ * The line near the top of each report when its pictures are of signed-in pages (`--storage-state`): the file may be
+ * forwarded, so it says so before anything else does.
+ */
+export function signedInShotsLine(record: ScanRecord): string | undefined {
+  if (record.options?.signedIn !== true) return undefined;
+  const pictured = [
+    ...record.findings,
+    ...record.ignored.flatMap((i) => (i.finding === undefined ? [] : [i.finding])),
+  ].some((finding) => finding.elements.some((element) => element.shot !== undefined));
+  return pictured
+    ? "This report holds pictures of pages the scan saw signed in (--storage-state). Look at them before you share it."
+    : undefined;
+}
+
 function elementLines(element: RecordElement, said?: Said): string[] {
   const status =
     element.status === undefined
@@ -99,6 +124,9 @@ function elementLines(element: RecordElement, said?: Said): string[] {
     );
   }
   if (element.colorPair !== undefined) lines.push("", `  Colours: ${colorPairLine(element.colorPair)}`);
+  if (element.shot !== undefined)
+    lines.push("", `  Picture, as the scan saw it: [${element.shot}](${element.shot})`);
+  else if (element.noShot !== undefined) lines.push("", `  ${NO_SHOT_WORDS[element.noShot]}`);
   if (said !== undefined && said.text.trim() !== "") {
     lines.push("", `  ${said.label}`, "", ...indent(fenced(said.text)));
   }
@@ -361,6 +389,8 @@ export function renderReport(record: ScanRecord): string {
   const { summary, engine } = record;
 
   out.push("# A11y Genie report", "");
+  const signedIn = signedInShotsLine(record);
+  if (signedIn !== undefined) out.push(`**${signedIn}**`, "");
   if (record.command === "narrate") {
     out.push(
       `Narrated ${plural(record.workflows.length, "flow", "flows")} on ${record.pages.map((p) => inlineCode(p.url)).join(", ")} ` +

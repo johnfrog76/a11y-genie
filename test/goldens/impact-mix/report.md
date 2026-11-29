@@ -31,6 +31,8 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
   <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="40">
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -62,6 +64,8 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 
   Colours: `#9a9a9a on #ffffff, 2.81, needs 4.5` (font 12.0pt (16px), normal)
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -86,6 +90,8 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
   <h3>Skipped a level</h3>
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -109,6 +115,8 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
   ```text
   <h2></h2>
   ```
+
+  No picture: the page did not show the element when the scan looked.
 
   What axe-core said:
 

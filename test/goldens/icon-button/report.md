@@ -33,6 +33,8 @@ Scanned `http://127.0.0.1:0000/icon-button.html` with axe-core 0.0.0 in chrome 0
             <path d="M2 2h12v12H2z" fill="#00…
   ```
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text

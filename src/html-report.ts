@@ -17,6 +17,7 @@
  * text inside it, which would change the stylesheet's hash and the whitespace in `<pre>`.
  */
 
+import { SHOT_LIMITS } from "./element-shots.js";
 import { createHash } from "node:crypto";
 import { unverifiedOf } from "./compare.js";
 import { LIMITS } from "./context.js";
@@ -34,6 +35,8 @@ import {
   HTML_LIMIT,
   IMPACT_LABEL,
   ignoredWhen,
+  NO_SHOT_WORDS,
+  signedInShotsLine,
   sameOrigin,
   STOPPED_LABEL,
 } from "./report.js";
@@ -63,6 +66,8 @@ export function contentSecurityPolicy(styles: readonly string[], scripts: readon
     texts.length === 0 ? "'none'" : texts.map(cspHash).join(" ");
   return [
     "default-src 'none'",
+    // The element shots are data: images, written into the page; nothing is fetched.
+    "img-src data:",
     `style-src ${sources(styles)}`,
     `script-src ${sources(scripts)}`,
     "base-uri 'none'",
@@ -144,9 +149,24 @@ function colorPair(pair: ColorPair): Html {
  * finding, and `--no-shots`) are the HTML report's next part and are not made yet: this returns nothing. When
  * it does more, the content security policy needs `img-src data:`.
  */
+/** Why an element has no picture, in a person's words. */
+const NO_SHOT = NO_SHOT_WORDS;
+
+/** The bytes of a shot, by its path in the scan folder, while the page is being written. */
+let readShot: ((path: string) => Buffer | undefined) | undefined;
+
+/** An element's picture as the scan saw it, as a data: image, or why there is none. */
 function elementShots(element: RecordElement): Html {
-  void element;
-  return NOTHING;
+  if (element.shot !== undefined) {
+    const png = readShot?.(element.shot);
+    if (png === undefined)
+      return markup`<p class="note">No picture: ${code(element.shot)} is not in the scan folder.</p>`;
+    return markup`<figure class="shot">
+<img src="data:image/png;base64,${png.toString("base64")}" alt="Screenshot of ${element.selector}, as the scan saw it">
+<figcaption>As the scan saw it, with ${SHOT_LIMITS.padPx} px around it.</figcaption>
+</figure>`;
+  }
+  return element.noShot === undefined ? NOTHING : markup`<p class="note">${NO_SHOT[element.noShot]}</p>`;
 }
 
 /** A status pill. `new` is filled, `still open` is outlined and dashed, so the two differ by more than colour. */
@@ -611,7 +631,19 @@ function quotes(record: ScanRecord): boolean {
 }
 
 /** `report.html` for `record`: one self-contained page, with its content security policy. */
-export function renderHtmlReport(record: ScanRecord): string {
+export function renderHtmlReport(
+  record: ScanRecord,
+  shots: (path: string) => Buffer | undefined = () => undefined,
+): string {
+  readShot = shots;
+  try {
+    return renderPage(record);
+  } finally {
+    readShot = undefined;
+  }
+}
+
+function renderPage(record: ScanRecord): string {
   const open = record.findings.filter((finding) => finding.status !== "fixed");
   const findings =
     open.length === 0
@@ -639,6 +671,7 @@ ${open.map((finding, index) => findingCard(record, finding, index))}
 <h1>Report</h1>
 ${scannedLines(record)}
 </header>
+${signedInShotsLine(record) === undefined ? NOTHING : markup`<p class="note"><strong>${signedInShotsLine(record) ?? ""}</strong></p>`}
 ${contents(record, open.length)}
 <main id="main" tabindex="-1">
 ${record.pages.map(redirectParagraph)}

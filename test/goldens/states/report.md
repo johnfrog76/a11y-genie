@@ -33,6 +33,8 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
 
   Found in the states: `menu-open`, `menu-dark`
 
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
+
   What axe-core said:
 
   ```text
@@ -67,6 +69,8 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
   Found in the state: `menu-dark`
 
   Colours: `#3a3a3a on #1a1a1a, 1.53, needs 4.5` (font 12.0pt (16px), normal)
+
+  Picture, as the scan saw it: [shots/0000000000000000.png](shots/0000000000000000.png)
 
   What axe-core said:
 

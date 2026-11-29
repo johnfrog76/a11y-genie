@@ -1,5 +1,5 @@
 {
-  "schema": "1.11",
+  "schema": "1.12",
   "tool": {
     "name": "a11y-genie",
     "version": "0.0.0"
@@ -86,7 +86,8 @@
           },
           "states": [
             "default"
-          ]
+          ],
+          "shot": "shots/0000000000000000.png"
         }
       ],
       "status": "new"

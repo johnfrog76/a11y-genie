@@ -199,7 +199,7 @@ describe.skipIf(!hasBrowser)("narrate (skipped where the test browser is not ins
     expect(readdirSync(folder).sort()).toEqual(["narration", "report.html", "report.md", "scan.json"]);
     const record = recordIn(folder);
     expect(validate(schema, record)).toEqual([]);
-    expect(record).toMatchObject({ command: "narrate", exit: 1, schema: "1.11" });
+    expect(record).toMatchObject({ command: "narrate", exit: 1, schema: "1.12" });
     expect(record.workflows[0]?.steps).toHaveLength(4);
     const report = readFileSync(join(folder, "report.md"), "utf8");
     expect(report).toContain("## Narrated flows");

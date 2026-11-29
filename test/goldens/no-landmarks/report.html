@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;sha256-SzPJHxJP/ZhGnYZMX/MTbCjD6fSoXykHWS4kDWtNjK0=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;sha256-4kbNPmhkM8yBPRz8mR1/5eivZ7LbNSfonejja+ghvuY=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -340,6 +340,21 @@ footer {
     display: none;
   }
 }
+.shot {
+  margin: 0.5rem 0 0;
+}
+.shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shot figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
 </style>
 </head>
 <body>
@@ -384,6 +399,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>html</code></p>
 <pre><code>&lt;html lang=&quot;en&quot;&gt;</code></pre>
+<p class="note">No picture: the element is the page itself.</p>
 </li>
 </ol>
 <details>
@@ -418,6 +434,7 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>body</code></p>
 <pre><code>&lt;body style=&quot;background: #ffffff; color: #000000&quot;&gt;</code></pre>
+<p class="note">No picture: the element is the page itself.</p>
 </li>
 </ol>
 <details>
@@ -450,9 +467,17 @@ footer {
 <li>
 <p><span class="label">Element</span> <code>h1</code></p>
 <pre><code>&lt;h1&gt;No landmarks fixture&lt;/h1&gt;</code></pre>
+<figure class="shot">
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="Screenshot of h1, as the scan saw it">
+<figcaption>As the scan saw it, with 8 px around it.</figcaption>
+</figure>
 </li><li>
 <p><span class="label">Element</span> <code>p</code></p>
 <pre><code>&lt;p&gt;Every piece of this page is a plain div or paragraph.&lt;/p&gt;</code></pre>
+<figure class="shot">
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="Screenshot of p, as the scan saw it">
+<figcaption>As the scan saw it, with 8 px around it.</figcaption>
+</figure>
 </li>
 </ol>
 <details>
