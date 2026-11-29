@@ -58,6 +58,17 @@ describe("a11y-genie --version", () => {
     }
   });
 
+  // --help says what the docs say (#270): the docs' one name for needs review, and every exit code
+  // docs/EXIT-CODES.md gives for cards.
+  it("uses the docs' words: needs review, and cards' exit codes", () => {
+    const help = execFileSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
+    expect(help).not.toContain("needs a person to look");
+    expect(help).toContain("needs review");
+    const cards = /^ {2}cards {6}[\s\S]*?\n\n/m.exec(help)?.[0] ?? "";
+    for (const code of [0, 2, 3, 4]) expect(cards, `exit ${code}`).toMatch(new RegExp(`Exit ${code}\\b`));
+    expect(cards).toContain("Task for advice or a checklist Fail");
+  });
+
   it("--help says what each exit code means, with --fail-on and the signals", () => {
     const out = execFileSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
     expect(out).toContain("0 no finding at or above --fail-on");

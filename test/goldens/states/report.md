@@ -19,6 +19,7 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
 - What's wrong: A button has no name, so a screen reader announces it only as "button" and its user cannot tell what it does.
 - WCAG: 4.1.2 Name, Role, Value: every control must have a name and say what kind of control it is
 - Page: `states.html`
+- Finding id: `axe/button-name@states.html`
 - Kind: violation
 - Fix: Give it a name: visible text inside the button, or an aria-label that says what it does, such as aria-label="Search".
 - Elements: 1
@@ -54,6 +55,7 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
 - What's wrong: Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.
 - WCAG: 1.4.3 Contrast (Minimum): text must stand out from its background
 - Page: `states.html`
+- Finding id: `axe/color-contrast@states.html`
 - Kind: violation
 - Fix: Darken the text or lighten its background, or the other way round, until the contrast ratio is at least 4.5 to 1, or 3 to 1 for large text.
 - Elements: 1
@@ -83,8 +85,8 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Buttons must have discernible text on states.html (`cards/axe-button-name-states.html-4d2329f0.md`)
-2. Bug: Elements must meet minimum color contrast ratio thresholds on states.html (`cards/axe-color-contrast-states.html-b0fef9dc.md`)
+1. Bug: Button with no name on states.html (`cards/axe-button-name-states.html-4d2329f0.md`)
+2. Bug: Text too faint to read on states.html (`cards/axe-color-contrast-states.html-b0fef9dc.md`)
 
 ## What this scan cannot see
 

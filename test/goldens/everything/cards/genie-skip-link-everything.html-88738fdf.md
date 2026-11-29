@@ -1,4 +1,4 @@
-# The page has no skip link among its first three tabbable elements on everything.html
+# No skip link on everything.html
 
 **Type:** Task
 

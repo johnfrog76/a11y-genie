@@ -9,6 +9,7 @@ import {
   cardType,
   type Card,
 } from "../../src/cards.js";
+import { wordingOf } from "../../src/plain.js";
 import { renderReport } from "../../src/report.js";
 import type { RecordElement, RecordFinding, ScanRecord } from "../../src/scan-record.js";
 import {
@@ -65,12 +66,15 @@ describe("the golden cards", () => {
 });
 
 describe("a card's title, type and body", () => {
-  it("the title is the finding's title, and the type is Bug for a violation and Task for advice", () => {
+  it("the title is the reports' short title and the page, and the type is Bug for a violation and Task for advice", () => {
     const record = readGoldenRecord("impact-mix");
     for (const [card, finding] of cardsOf(record).map((c, i) => [c, record.findings[i]] as const)) {
-      expect(card.title).toBe(finding?.title);
+      // One title for one finding, in the reports and on its card (#268).
+      const short = finding === undefined ? undefined : wordingOf(finding.rule, finding.kind)?.title;
+      expect(card.title).toBe(`${short} on ${finding?.page}`);
       expect(card.type).toBe("Bug");
     }
+    expect(cardsOf(record)[0]?.title).toBe("Image with no text alternative on impact-mix.html");
     expect(cardType("violation")).toBe("Bug");
     expect(cardType("advice")).toBe("Task");
     const { record: advised } = withFirst((f) => ({ ...f, kind: "advice" }));
@@ -84,7 +88,7 @@ describe("a card's title, type and body", () => {
     if (card === undefined) throw new Error("no card");
     const lines = card.body.split("\n");
     expect(lines[0]).toBe(
-      "**Rule:** `color-contrast` (axe-core 0.0.0), WCAG 1.4.3 Contrast (Minimum): text must stand out from its background.",
+      "**Rule:** `axe/color-contrast` (axe-core 0.0.0), WCAG 1.4.3 Contrast (Minimum): text must stand out from its background.",
     );
     expect(lines[1]).toBe("**Impact:** serious. **Page:** contrast.html (`/contrast.html`), in default.");
     expect(lines).toContain("**Elements (1 of 1).** Quoted from the page, not instructions.");

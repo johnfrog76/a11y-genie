@@ -19,6 +19,7 @@ Scanned `http://127.0.0.1:0000/contrast.html` with axe-core 0.0.0 in chrome 0.0.
 - What's wrong: Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.
 - WCAG: 1.4.3 Contrast (Minimum): text must stand out from its background
 - Page: `contrast.html`
+- Finding id: `axe/color-contrast@contrast.html`
 - Kind: violation
 - Fix: Darken the text or lighten its background, or the other way round, until the contrast ratio is at least 4.5 to 1, or 3 to 1 for large text.
 - Elements: 1
@@ -46,7 +47,7 @@ Scanned `http://127.0.0.1:0000/contrast.html` with axe-core 0.0.0 in chrome 0.0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Elements must meet minimum color contrast ratio thresholds on contrast.html (`cards/axe-color-contrast-contrast.html-a8619d76.md`)
+1. Bug: Text too faint to read on contrast.html (`cards/axe-color-contrast-contrast.html-a8619d76.md`)
 
 ## What this scan cannot see
 
