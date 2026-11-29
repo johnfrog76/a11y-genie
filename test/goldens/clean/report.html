@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;sha256-4kbNPmhkM8yBPRz8mR1/5eivZ7LbNSfonejja+ghvuY=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;sha256-lT+JwjMw6JY/LMWLWVZjKnSCUg4vniYKVrawFD69yiE=&#39;; script-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -343,6 +343,12 @@ footer {
 .shot {
   margin: 0.5rem 0 0;
 }
+.shot + .shot {
+  margin-top: 1.25rem;
+}
+.shot p {
+  margin: 0 0 0.25rem;
+}
 .shot img {
   display: block;
   max-width: 100%;
@@ -376,9 +382,9 @@ footer {
 </section>
 <section aria-labelledby="cannot-see">
 <h2 id="cannot-see">What this scan cannot see</h2>
-<p>Automated rules find only some problems. A person has to check what they cannot. The guided checklist (<code>a11y-genie checklist</code>) is planned and does not exist yet; until it does, ask these questions by hand:</p>
+<p>Automated rules find only some problems. A person has to check what they cannot: <code>a11y-genie checklist</code> asks these questions page by page, and keeps the answers beside this scan.</p>
 <ul>
-<li>Whether focus follows the reading order when you press Tab (WCAG 2.4.3).</li><li>Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).</li><li>A focus indicator drawn away from the element (outside it, its two nearest ancestors&#39; styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).</li><li>Whether every image&#39;s alternative text says what the image is for (WCAG 1.1.1).</li><li>Whether headings and labels describe what follows them (WCAG 2.4.6).</li><li>Whether anything is shown by colour alone (WCAG 1.4.1).</li><li>Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).</li><li>Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).</li><li>Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).</li><li>Whether video and audio have captions or a transcript (WCAG 1.2.2, 1.2.3).</li><li>Whether moving content pauses, and whether motion respects the reduced-motion setting (WCAG 2.2.2).</li><li>Whether a person using a real screen reader can finish the page&#39;s main task (WCAG 4.1.2).</li>
+<li>Whether focus follows the reading order when you press Tab (WCAG 2.4.3).</li><li>Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).</li><li>A focus indicator drawn away from the element (outside it, its two nearest ancestors&#39; styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).</li><li>Whether every image&#39;s alternative text says what the image is for (WCAG 1.1.1).</li><li>Whether headings and labels describe what follows them (WCAG 2.4.6).</li><li>Whether anything is shown by color alone (WCAG 1.4.1).</li><li>Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).</li><li>Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).</li><li>Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).</li><li>Whether video and audio have captions or a transcript (WCAG 1.2.2, 1.2.3).</li><li>Whether moving content pauses, and whether motion respects the reduced-motion setting (WCAG 2.2.2).</li><li>Whether a person using a real screen reader can finish the page&#39;s main task (WCAG 4.1.2).</li>
 </ul>
 </section>
 </main>

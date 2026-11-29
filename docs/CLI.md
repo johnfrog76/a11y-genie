@@ -28,10 +28,9 @@ nothing scanned or written.
 | [`cards`](#cards) | Writes one card per finding of a stored scan, worst first | no |
 | [`report`](#report) | Writes `report.md` and `report.html` again from a stored scan | no |
 | [`ignore`](#ignore) | Sets one finding of a site aside, with a reason; a person's decision | no |
+| [`checklist`](#checklist) | Asks a person, page by page, what automated rules cannot answer, and keeps the answers with the scan | no |
 | [`rules`](#rules) | Lists every rule A11y Genie runs | no |
 | [`prompt`](#prompt) | Prints the prompt file for a coding agent | no |
-
-`--help` also names one command marked *coming, none works yet*. It is not documented here.
 
 ### `scan`
 
@@ -191,6 +190,36 @@ to run `ignore`. In CI, keep the scans folder (or `--out`) where a pull request 
 
 Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 
+### `checklist`
+
+Asks a person, page by page, the 11 questions automated rules cannot answer: focus order, the focus indicator,
+alternative text, headings and labels, color alone, 200% zoom, 320 px width, error messages, captions, motion, and
+the page's main task with a real screen reader. Each is answered Pass, Fail, Not applicable or Skip, with a note; a
+Fail needs one, saying what was found.
+
+```sh
+a11y-genie checklist [<scan> | --site <origin>]
+a11y-genie checklist [<scan> | --site <origin>] --answers <file>
+```
+
+`<scan>` and `--site` are as for `cards`. The answers go into `checklist.json` in the scan folder, each with the day
+it was given ([JSON.md](JSON.md), *checklist.json*). They are saved when each page is finished, so Ctrl-C keeps every
+page already answered, and the next run offers each earlier answer back: Enter keeps it. When the checklist
+finishes, it writes `report.md` and `report.html` again, with a *The checklist* section that lists every answer. A
+stored `scan.json` is never written again.
+
+**A Fail is a finding.** It is listed with the scan's findings at moderate, an impact the checklist sets, with
+the person's note, and `cards` writes it as a Task card. It never changes a scan's or a check's exit: `scan` and
+`check` never read `checklist.json`.
+
+With no terminal, `checklist` takes the answers from `--answers <file>`, the same JSON `checklist.json` holds, and
+asks nothing; without `--answers`, it refuses. In an `--answers` file, `scan` and each answer's `date` may be left
+out: the answers are then about the scan named, and dated the day they are read. An answer for a page the scan does
+not have, an item the checklist does not have, the same item twice, or a Fail with no note is refused, and nothing
+is written.
+
+Exit 0, with Fails or without, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
+
 ### `rules`
 
 Lists every rule A11y Genie runs: axe-core's, at the version it pins, and its own `genie/` rules, each with its
@@ -247,9 +276,10 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--same-origin` | none | off | Abort every request to an origin other than the page's own, and say so in the report. Some of the page's content may then be missing. Not stopped: a WebSocket opened from a dedicated worker, a shared worker's requests, and WebRTC ([SECURITY.md](../SECURITY.md), *Known gaps*) | scan, check, narrate |
 | `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded. For `cards`, ToolKit is not looked for | scan, check, narrate, cards |
 | `--commit` | a sha, tag or branch name | `GITHUB_SHA` when it is set | The commit the scan is of, recorded in `scan.json`. Letters, digits, `.`, `_`, `/` and `-`, up to 100 | scan, check, narrate |
-| `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report, ignore |
+| `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report, ignore, checklist |
 | `--reason` | one line, at most 500 characters | none, required to set a finding aside | Why the finding is set aside, for whoever reads the report | ignore |
 | `--remove` | none | off | Take an ignore back | ignore |
+| `--answers` | a file, the JSON `checklist.json` holds | none: asks at the terminal | Take the checklist's answers from this file, and ask nothing; needed with no terminal | checklist |
 | `--toolkit` | none | off | Also file each card in ToolKit, through its own `NewPrompt`, worst first; it asks once, and files nothing already on `filed.json` for that Space | cards |
 | `--yes` | none | off | With `--toolkit`: file without asking. Needed when there is no terminal | cards |
 | `--refile` | none | off | With `--toolkit`: file again the cards already filed in that Space | cards |

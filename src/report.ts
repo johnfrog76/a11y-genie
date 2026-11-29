@@ -8,6 +8,7 @@
 
 import type { NoShot } from "./element-shots.js";
 import { CARDS_DIR, cardsOf } from "./cards.js";
+import { ANSWER_LABEL, answersOf, CHECKLIST_WORDS, checklistRows, manualCount } from "./checklist.js";
 import { neverScannedLine, unverifiedOf } from "./compare.js";
 import { LIMITS, type Stopped } from "./context.js";
 import type { ColorPair, Impact } from "./finding.js";
@@ -26,6 +27,11 @@ import {
 
 /** The longest a quoted piece of the page's HTML may be in a report (src/context.ts). */
 export const HTML_LIMIT = LIMITS.excerptChars;
+
+/** A sentence of pieces, every second one code (CHECKLIST_WORDS). */
+function withCode(pieces: readonly string[]): string {
+  return pieces.map((piece, i) => (i % 2 === 1 ? inlineCode(piece) : piece)).join("");
+}
 
 /** The sentence a scan with no findings reads, with both counts taken from the record. */
 export function emptyScanSentence(record: ScanRecord): string {
@@ -421,6 +427,7 @@ export function renderReport(record: ScanRecord): string {
     }
     out.push("");
     if (found === 0 && summary.advice > 0) out.push(adviceOnlySentence(record), "");
+    if (manualCount(record) > 0) out.push(CHECKLIST_WORDS.summary(manualCount(record)), "");
     if (summary.notScanned > 0) {
       const flows = record.workflows.some((flow) => flow.notScanned !== undefined);
       out.push(
@@ -466,7 +473,12 @@ export function renderReport(record: ScanRecord): string {
         `- Kind: ${finding.kind}`,
         ...(compared(record) ? [statusLine(finding)] : []),
         `- Fix: ${plainText(finding.fix)}`,
-        `- Elements: ${elementCount(finding.elements.length, finding.elementsCut, record.limits?.elementsPerFinding ?? LIMITS.elementsPerFinding)}`,
+        // A Fail of the checklist is about the page, as a person saw it: it has no elements.
+        ...(finding.rule.source === "manual"
+          ? []
+          : [
+              `- Elements: ${elementCount(finding.elements.length, finding.elementsCut, record.limits?.elementsPerFinding ?? LIMITS.elementsPerFinding)}`,
+            ]),
       );
       const fixedHere = finding.fixedElements ?? [];
       if (fixedHere.length > 0) {
@@ -540,10 +552,26 @@ export function renderReport(record: ScanRecord): string {
     out.push(...stopped);
   }
 
+  const answers = answersOf(record);
+  if (answers !== undefined) {
+    out.push(`## ${CHECKLIST_WORDS.heading}`, "", withCode(CHECKLIST_WORDS.intro), "");
+    for (const { page, rows } of checklistRows(record, answers)) {
+      out.push(`### ${inlineCode(page)}`, "");
+      for (const { question, answer } of rows) {
+        if (answer === undefined) {
+          out.push(`- ${question} ${CHECKLIST_WORDS.notAsked}`);
+          continue;
+        }
+        const note = answer.note === undefined ? "" : ` Note: ${plainText(answer.note)}`;
+        out.push(`- ${question} **${ANSWER_LABEL[answer.answer]}**, ${answer.date}.${note}`);
+      }
+      out.push("");
+    }
+  }
+
   out.push("## What this scan cannot see", "");
   out.push(
-    "Automated rules find only some problems. A person has to check what they cannot. " +
-      "The guided checklist (`a11y-genie checklist`) is planned and does not exist yet; until it does, ask these questions by hand:",
+    withCode(answers === undefined ? CHECKLIST_WORDS.cannotSeeAsk : CHECKLIST_WORDS.cannotSeeAnswered),
     "",
   );
   for (const line of record.cannotSee) out.push(`- ${line}`);

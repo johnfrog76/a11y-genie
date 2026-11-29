@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CARDS_FLAGS } from "../../src/cards-command.js";
 import { CHECK_FLAGS } from "../../src/check-command.js";
 import { REPORT_FLAGS } from "../../src/report-command.js";
+import { CHECKLIST_FLAGS } from "../../src/checklist-command.js";
 import { IGNORE_FLAGS } from "../../src/ignore-command.js";
 import { NARRATE_FLAGS } from "../../src/narrate-command.js";
 import { rulesCommand } from "../../src/rules-command.js";
@@ -24,6 +25,7 @@ const COMMANDS: Record<string, string[]> = {
   cards: Object.keys(CARDS_FLAGS),
   report: Object.keys(REPORT_FLAGS),
   ignore: Object.keys(IGNORE_FLAGS),
+  checklist: Object.keys(CHECKLIST_FLAGS),
   rules: RULES_FLAGS,
   prompt: [],
 };
@@ -103,11 +105,5 @@ describe("docs/CLI.md", () => {
 
   it("names --help and --version", () => {
     for (const flag of GLOBAL_FLAGS) expect(namedFlags().has(flag), `--${flag}`).toBe(true);
-  });
-
-  it("does not document a command that does not work yet", () => {
-    for (const coming of ["checklist"]) {
-      expect(doc, coming).not.toMatch(new RegExp(`^### \`${coming}\``, "m"));
-    }
   });
 });

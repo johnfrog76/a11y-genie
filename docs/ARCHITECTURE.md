@@ -1277,12 +1277,39 @@ exit, gets no card, and is listed under *Ignored* in every report, never dropped
   `test/cli/ignore.test.ts` (every refusal, the no-terminal one as a command, and what a person gets in-process);
   `test/cli/ignore-scan.test.ts` (a real scan and check with an `ignored.json`, and a ledger that does not read).
 
+## The checklist (`src/checklist-items.ts`, `src/checklist.ts`, `src/checklist-command.ts`)
+
+`a11y-genie checklist` asks a person, page by page, the questions automated rules cannot answer, and keeps the
+answers with the scan.
+
+- **The items.** `src/checklist-items.ts` holds the 11 items, each with a fixed id, its WCAG criteria, the question,
+  its line in *What this scan cannot see* (`CANNOT_SEE` in `src/scan-record.ts` is built from them, with the
+  product's own focus-indicator line after the second), and the words of a Fail's finding, which `src/plain.ts` holds
+  as `manual/<id>`, so the wording tests cover them.
+- **The answers.** `checklist.json`, in the scan folder (docs/JSON.md, *checklist.json*). `scan.json` is the record
+  of what the scan found and is never written again, so `checklist`, `report` and `cards` read the answers beside it.
+  Read as untrusted input, as a baseline is, whoever wrote it, and written whole, by rename.
+- **A Fail is a finding.** `withChecklist` gives the reports and `cards` a copy of the record with each Fail's
+  finding among its findings (kind `violation`, impact `moderate`, no elements, the note in its words) and counted
+  in its summary, and the answers on it under a symbol, which JSON.stringify leaves out. `scan` and `check` never
+  read `checklist.json`, so a Fail never changes their exit, and `check` never compares one. Its card is a Task.
+- **Asking.** The terminal is in `src/checklist-command.ts` alone (`Asker`, with readline on stdin and stderr);
+  everything else is pure, so a later caller can give answers another way. The answers are saved after each page is
+  finished, so Ctrl-C (exit 130, through `src/interrupt.ts`) or the end of input keeps every page already
+  answered, and the next run offers each earlier answer back. The reports are written again only when the last
+  page is done. With no terminal, `--answers <file>` gives the answers, and nothing is asked.
+- **Tests.** `test/unit/checklist.test.ts` (the items, every refusal of a file, a Fail as a finding and a card,
+  asking with an `Asker` of the test's own, saving page by page); `test/cli/checklist.test.ts` (a scripted answer
+  file gives the golden reports in `test/goldens/checklist/`, `report` and `cards` read the answers, and the
+  refusals as a command).
+
 ## Reports again (`src/report-command.ts`)
 
 `a11y-genie report` writes `report.md` and `report.html` again from a stored `scan.json`, with the renderers of the
 version that runs it, into the scan folder, replacing what is there. It finds the scan as `cards` does (`<scan>`,
 `--site`, or the only site), reads `scan.json` as untrusted input, and never writes it: `scan.json` is the record
-the reports are made from, so `--format json` is refused. It scans nothing and starts no browser. The golden
+the reports are made from, so `--format json` is refused. The checklist's answers, when the folder has a
+`checklist.json`, are in the reports it writes. It scans nothing and starts no browser. The golden
 reports are what it writes from each golden `scan.json`, byte for byte (`test/cli/report.test.ts`).
 
 ## Looking for ToolKit (`toolkit/handoff.ps1`, `src/toolkit-probe.ts`, `src/toolkit-line.ts`)

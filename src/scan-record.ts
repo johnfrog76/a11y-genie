@@ -5,6 +5,7 @@
  */
 
 import { type NoShot, SHOT_PNG, SHOTS_PER_FINDING, shotKey, shotPath } from "./element-shots.js";
+import { CHECKLIST_ITEMS } from "./checklist-items.js";
 import { nativeModalLine } from "./keyboard-trap.js";
 import { narrationFiles, unnamedStepFinding, type NarratedStep, type WorkflowResult } from "./narrate.js";
 import type { AxeScan, Finding, FindingElement, Impact, NeedsReview, Rule } from "./finding.js";
@@ -42,24 +43,15 @@ export const SCHEMA_VERSION = "1.12";
 
 /**
  * What a scan cannot see: the questions a person has to answer, because automated rules cannot. Fixed
- * text, the same in every report, with any number of findings or none. It is the guided checklist's seed
- * list (not built yet), in the checklist's order, with one line of the product's own after the focus indicator's: where
+ * text, the same in every report, with any number of findings or none. It is the guided checklist's items
+ * (src/checklist-items.ts), in the checklist's order, with one line of the product's own after the focus indicator's: where
  * `genie/focus-visible` cannot see an indicator (src/focus-visible.ts). A record's `cannotSee` is this list, then a line for each page
  * where a native modal dialog was open (`nativeModalLine`, src/keyboard-trap.ts).
  */
 export const CANNOT_SEE: readonly string[] = [
-  "Whether focus follows the reading order when you press Tab (WCAG 2.4.3).",
-  "Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).",
+  ...CHECKLIST_ITEMS.slice(0, 2).map((item) => item.cannotSee),
   "A focus indicator drawn away from the element (outside it, its two nearest ancestors' styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).",
-  "Whether every image's alternative text says what the image is for (WCAG 1.1.1).",
-  "Whether headings and labels describe what follows them (WCAG 2.4.6).",
-  "Whether anything is shown by colour alone (WCAG 1.4.1).",
-  "Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).",
-  "Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).",
-  "Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).",
-  "Whether video and audio have captions or a transcript (WCAG 1.2.2, 1.2.3).",
-  "Whether moving content pauses, and whether motion respects the reduced-motion setting (WCAG 2.2.2).",
-  "Whether a person using a real screen reader can finish the page's main task (WCAG 4.1.2).",
+  ...CHECKLIST_ITEMS.slice(2).map((item) => item.cannotSee),
 ];
 
 /** The longest a workflow's name is kept, in characters. */

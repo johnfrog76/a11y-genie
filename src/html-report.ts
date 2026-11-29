@@ -42,6 +42,7 @@ import {
 } from "./report.js";
 import { plural } from "./markdown.js";
 import { cardsOf, CARDS_DIR } from "./cards.js";
+import { ANSWER_LABEL, answersOf, CHECKLIST_WORDS, checklistRows, manualCount } from "./checklist.js";
 import {
   cutText,
   failureOnOneLine,
@@ -310,8 +311,12 @@ ${wcagFact(finding.rule, finding.kind)}
 ${status}
 <dt>Fix</dt>
 <dd class="fix">${finding.fix}</dd>
-<dt>Elements</dt>
-<dd>${elementCount(finding.elements.length, finding.elementsCut, limit)}</dd>
+${
+  finding.rule.source === "manual"
+    ? NOTHING
+    : markup`<dt>Elements</dt>
+<dd>${elementCount(finding.elements.length, finding.elementsCut, limit)}</dd>`
+}
 ${fixedUnder}
 </dl>
 ${findingElements(finding)}
@@ -424,6 +429,7 @@ function summarySection(record: ScanRecord): Html {
 ${rows}
 </tbody>
 </table>`);
+    if (manualCount(record) > 0) parts.push(markup`<p>${CHECKLIST_WORDS.summary(manualCount(record))}</p>`);
     if (summary.notScanned > 0) {
       const flows = record.workflows.some((flow) => flow.notScanned !== undefined);
       const items: Html[] = [];
@@ -592,10 +598,35 @@ function stoppedSection(pages: readonly RecordPage[]): Html {
 </section>`;
 }
 
+/** A sentence of pieces, every second one code (CHECKLIST_WORDS). */
+function withCode(pieces: readonly string[]): HtmlValue[] {
+  return pieces.map((piece, i) => (i % 2 === 1 ? code(piece) : piece));
+}
+
+/** The checklist's answers, page by page, when the scan has any (src/checklist.ts). */
+function checklistSection(record: ScanRecord): Html {
+  const answers = answersOf(record);
+  if (answers === undefined) return NOTHING;
+  return markup`<section aria-labelledby="checklist">
+<h2 id="checklist">${CHECKLIST_WORDS.heading}</h2>
+<p>${withCode(CHECKLIST_WORDS.intro)}</p>
+${checklistRows(record, answers).map(
+  ({ page, rows }) => markup`<h3>${code(page)}</h3>
+<ul>
+${rows.map(({ question, answer }) =>
+  answer === undefined
+    ? markup`<li>${question} ${CHECKLIST_WORDS.notAsked}</li>`
+    : markup`<li>${question} <strong>${ANSWER_LABEL[answer.answer]}</strong>, ${answer.date}.${answer.note === undefined ? NOTHING : markup` Note: ${answer.note}`}</li>`,
+)}
+</ul>`,
+)}
+</section>`;
+}
+
 function cannotSeeSection(record: ScanRecord): Html {
   return markup`<section aria-labelledby="cannot-see">
 <h2 id="cannot-see">What this scan cannot see</h2>
-<p>Automated rules find only some problems. A person has to check what they cannot. The guided checklist (${code("a11y-genie checklist")}) is planned and does not exist yet; until it does, ask these questions by hand:</p>
+<p>${withCode(answersOf(record) === undefined ? CHECKLIST_WORDS.cannotSeeAsk : CHECKLIST_WORDS.cannotSeeAnswered)}</p>
 <ul>
 ${record.cannotSee.map((line) => markup`<li>${line}</li>`)}
 </ul>
@@ -632,6 +663,7 @@ function contents(record: ScanRecord, open: number): Html {
   if (record.pages.some((page) => (page.stopped ?? []).length > 0)) {
     links.push(["stopped", "What the page tried, and was stopped"]);
   }
+  if (answersOf(record) !== undefined) links.push(["checklist", CHECKLIST_WORDS.heading]);
   links.push(["cannot-see", "What this scan cannot see"]);
   return markup`<nav aria-label="Sections of this report">
 <ul>${links.map(([id, text]) => markup`<li><a href="#${id}">${text}</a></li>`)}</ul>
@@ -705,6 +737,7 @@ ${needsReviewSection(record)}
 ${ignoredSection(record)}
 ${flowsSection(record)}
 ${stoppedSection(record.pages)}
+${checklistSection(record)}
 ${cannotSeeSection(record)}
 </main>
 <footer>

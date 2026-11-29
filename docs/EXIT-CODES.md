@@ -57,7 +57,8 @@ before its last step (a step that fails on the page, a page a network rule stopp
 the `workflows` of a `scan --config`: a flow not narrated to its end makes the scan exit 1.
 
 `rules` exits 0 on success and 2 on a refusal; it scans nothing. So does `prompt`, which prints the prompt file
-and takes no argument, and so does `ignore`, which sets a finding aside, and so does `report`, which writes the reports of a stored scan again, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
+and takes no argument, and so does `ignore`, which sets a finding aside, and so does `report`, which writes the reports of a stored scan again, and so does `checklist`, which exits 0 with
+Fails or without, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
 the scan has no open finding and there is no card to write; 2 on a refusal, with no card written. A failure to write
 after the first card was written is not a refusal: it is exit 3.
 
@@ -166,6 +167,13 @@ browser opens, too.
 | `ignore` of an id the scan did not find | `the scan has no finding axe/nothing@home: <folder>` | `give an id from its findings, such as axe/image-alt@home; report.md lists each one.` |
 | `ignore --remove` of an id not ignored | `axe/image-alt@home is not ignored on this site.` | `the ignored findings: …` (or `nothing is ignored on this site.`) |
 | An `ignored.json` over 5 MB, not JSON, not a ledger A11y Genie wrote, or of another version (`ignore`, `scan` and `check`, before anything is scanned) | `ignored.json is not JSON.` (and the like) | `move ignored.json aside to start again, or run the version that wrote it.` |
+| `checklist` with no terminal and no `--answers` (an agent, a pipe, CI) | `checklist asks a person its questions, and there is no terminal here.` | `run it in a terminal, or give the answers in a file with --answers <file>, the same JSON checklist.json holds.` |
+| `checklist` on a scan with no page that was scanned | `the scan has no page that was scanned, so the checklist has nothing to ask about.` | `scan the site again, then run checklist on that scan.` |
+| An `--answers` file that is missing, not a file, over 1 MB, not JSON, or not held by `schema/checklist-1.json` | `--answers cannot be read: <path> (ENOENT)`, `--answers is not JSON.`, `--answers is not a checklist A11y Genie reads: <problem>` (and the like) | `give a file as checklist.json holds it: docs/JSON.md (*checklist.json*) shows its shape.` |
+| An `--answers` answer for a page the scan does not have | `--answers, answer 1: the scan has no page "other.html" to answer for.` | `give a page key as report.md names it: home, settings, …` |
+| An `--answers` answer for an item the checklist does not have | `--answers, answer 1: the checklist has no item "color".` | `give one of: focus-order, focus-indicator, …` |
+| An `--answers` answer given twice, a Fail with no note, a note of more than 500 characters or more than one line, or a date not `YYYY-MM-DD` | `--answers, answer 2: a Fail needs a note: what was found.` (and the like) | as for any `--answers` file |
+| A `checklist.json` in the scan folder that does not read, or is another scan's (`checklist`, `report` and `cards`) | `checklist.json holds the answers of another scan, not this one.` (and the like, naming `checklist.json`) | `move checklist.json aside to answer again, or run the version that wrote it.` |
 | A `cards` `<scan>` that is missing, unreadable, not JSON, over 50 MB, of another `schema` major, or not held by the schema | as for `--baseline`, naming `the scan`: `the scan cannot be read: <path> (ENOENT)`, `the scan is not a scan.json: <path> is not JSON.`, `the scan is not a scan.json A11y Genie wrote: ...` | as for `--baseline` |
 | A scan folder `cards` cannot write in | `cannot write the cards in <folder>/cards: EACCES` | `give a scan folder you may write to.` |
 | A `--baseline` of another site | `--baseline is a scan of http://127.0.0.1:9, and this check is of http://127.0.0.1:8.` | `comparing two sites' findings means nothing: give a baseline of the same site, or scan this one first for one.` |
