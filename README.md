@@ -65,33 +65,12 @@ a11y-genie --version
 
 ## Usage
 
-Start the site you want to scan, then give A11y Genie one of its pages. Here the site runs on your own machine,
-on port 5173:
-
 ```sh
 a11y-genie scan http://localhost:5173/
 ```
 
-It prints what it found, worst first, and the last line names the folder it wrote: `scan.json` and
-`report.md`. The exit is 1 when it found a violation or could not scan the page, and 0 when it found none.
-Finding none does not mean there are none: the report says what a scan cannot see.
-[docs/EXIT-CODES.md](docs/EXIT-CODES.md) lists every exit code.
-
-Fix something, then rescan against that first scan. It says what is fixed, what is new and what is still open:
-
-```sh
-a11y-genie check --baseline "<the folder it wrote>" http://localhost:5173/
-```
-
-To hand the findings to whoever fixes them, write one card per finding into the scan folder, as Markdown files in
-`cards/`, worst first. With no folder named, it reads the latest scan, when the scans folder holds one site:
-
-```sh
-a11y-genie cards "<the folder it wrote>"
-```
-
-`a11y-genie --help` lists every command and flag. [docs/QUICKSTART.md](docs/QUICKSTART.md) carries this further:
-the reports, ignore, CI, the checklist and a config file.
+[docs/QUICKSTART.md](docs/QUICKSTART.md) goes on from here: the reports, cards, a rescan, CI, the checklist and a
+config file. `a11y-genie --help` lists every command and flag.
 
 ## Docs
 

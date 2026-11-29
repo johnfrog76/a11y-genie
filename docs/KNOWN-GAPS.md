@@ -31,7 +31,7 @@ rescan's *fixed*, will not reach a card that is already there.
 
 What you can do today: nothing is lost. `a11y-genie check --baseline <scan>` already says which findings are
 new, still open and fixed since an earlier scan, from the files of the scans themselves
-(the [README](../README.md), *Usage*).
+([QUICKSTART.md](QUICKSTART.md), *Rescan, and use it in CI*).
 
 ## G2: the card system gives no machine-readable reply
 

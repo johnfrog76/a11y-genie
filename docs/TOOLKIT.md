@@ -1,7 +1,8 @@
 # Filing cards in ToolKit
 
-This page is for people who already use ToolKit, a card system run from PowerShell, in which cards are kept in
-Spaces. `a11y-genie cards` writes one card per finding. It can also file those cards in a ToolKit Space. This page says what that does and what it never does.
+This page is for people who already use [ToolKit](https://github.com/johnfrog76/toolkit), a command-line tool
+that keeps each piece of work as a card, a file in your own folder, with Spaces for each project.
+`a11y-genie cards` writes one card per finding. It can also file those cards in a ToolKit Space. This page says what that does and what it never does.
 [ARCHITECTURE.md](ARCHITECTURE.md) says how it works inside: *Looking for ToolKit* and *Filing in ToolKit*.
 
 You need PowerShell (`pwsh`, or `powershell` on Windows) and ToolKit installed on the same machine. Nothing here

@@ -31,7 +31,7 @@ a finding aside is your decision, with a reason.
 
 | Stop | What it means |
 | --- | --- |
-| Clean | The rescan found no violation at or above `--fail-on`. This says only that these rules, on these pages and states, found none. |
+| No violations found | The rescan found no violation at or above `--fail-on`. This says only that these rules, on these pages and states, found none (the fix-loop prompt calls this stop Clean). |
 | Budget spent | 6 rounds, or the number you gave when you started it, are done and findings remain. |
 | Stuck | One finding was still open after 2 rounds of work on it. The agent reverts its change for it and goes on. |
 | Regression | A rescan shows a new finding, so a change broke something. The agent reverts it, and stops if it stays. |
