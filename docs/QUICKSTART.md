@@ -26,7 +26,7 @@ Start the site you want to scan, then give A11y Genie one of its pages:
 a11y-genie scan http://localhost:5173/
 ```
 
-It prints how many problems it found, by impact, and the last line names the folder it wrote: `scan.json`,
+It prints how many problems it found, by impact, then each one, worst first, and the last line names the folder it wrote: `scan.json`,
 `report.md` and `report.html`. By default that folder is in your user's own scans folder, outside the project
 (on macOS, under `~/Library/Application Support/a11y-genie/`); `--out <folder>` writes it there instead
 ([JSON.md](JSON.md), *Where a scan is written*). The folder's name can hold a space, so quote it when you paste

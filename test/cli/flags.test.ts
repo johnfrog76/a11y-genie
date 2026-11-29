@@ -191,7 +191,8 @@ describe.skipIf(!hasBrowser)(
       expect(out[0]).toMatch(
         /^Found 1 problem on .*, worst first: 0 critical, 0 serious, 1 moderate, 0 minor\.$/,
       );
-      expect(out[1]).toBe("None is serious or worse, so the exit is 0 (--fail-on serious).");
+      expect(out[1]).toMatch(/^ {2}moderate {2}.+, on no-main\.html \(1 element\)$/);
+      expect(out[2]).toBe("None is serious or worse, so the exit is 0 (--fail-on serious).");
       const record = onlyScan(scans);
       expect(record.exit).toBe(0);
       expect(record.summary).toMatchObject({ moderate: 1 });
