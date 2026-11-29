@@ -88,11 +88,24 @@ To hand the findings to whoever fixes them, write one card per finding into the 
 a11y-genie cards <the folder it wrote>
 ```
 
-`a11y-genie --help` lists every command and flag. [docs/CLI.md](docs/CLI.md) says what each one does,
-and [docs/CHECKS.md](docs/CHECKS.md) what a scan checks.
+`a11y-genie --help` lists every command and flag. [docs/QUICKSTART.md](docs/QUICKSTART.md) carries this further:
+the reports, ignore, CI, the checklist and a config file.
 
-[docs/KNOWN-GAPS.md](docs/KNOWN-GAPS.md) lists what is planned and not built yet, and the limits A11y Genie
-was built with.
+## Docs
+
+- [QUICKSTART.md](docs/QUICKSTART.md): install, a first scan, the reports, cards, CI and the checklist.
+- [CLI.md](docs/CLI.md): what each command and flag does.
+- [CHECKS.md](docs/CHECKS.md): what a scan checks.
+- [CONFIG.md](docs/CONFIG.md): the config file.
+- [STEPS.md](docs/STEPS.md): the steps of a state or a flow.
+- [FIX-LOOP.md](docs/FIX-LOOP.md): the fix loop a coding agent runs.
+- [TOOLKIT.md](docs/TOOLKIT.md): filing cards in ToolKit.
+- [JSON.md](docs/JSON.md): what `scan.json` and the reports hold.
+- [EXIT-CODES.md](docs/EXIT-CODES.md): every exit code and refusal.
+- [KNOWN-GAPS.md](docs/KNOWN-GAPS.md): what is not built yet, and the limits.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts work and why.
+- [DECK.md](docs/DECK.md): the project's deck.
+- [RELEASING.md](docs/RELEASING.md): how a release is made.
 
 ## Work on it
 
