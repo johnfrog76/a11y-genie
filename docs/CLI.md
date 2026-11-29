@@ -26,10 +26,11 @@ nothing scanned or written.
 | [`check`](#check) | Scans as `scan` does, then compares with an earlier scan: new, still open, fixed | yes |
 | [`narrate`](#narrate) | Presses the keys of a flow and writes what a screen reader would say after each | yes |
 | [`cards`](#cards) | Writes one card per finding of a stored scan, worst first | no |
+| [`report`](#report) | Writes `report.md` and `report.html` again from a stored scan | no |
 | [`rules`](#rules) | Lists every rule A11y Genie runs | no |
 | [`prompt`](#prompt) | Prints the prompt file for a coding agent | no |
 
-`--help` also names three commands marked *coming, none works yet*. They are not documented here.
+`--help` also names two commands marked *coming, none works yet*. They are not documented here.
 
 ### `scan`
 
@@ -105,18 +106,20 @@ advice), the rule, the fix and the elements, quoted from the page, and ends with
 `a11y-genie:<finding-id>`.
 
 ```sh
-a11y-genie cards [<scan>] [--offline]
-a11y-genie cards [<scan>] --toolkit [--yes] [--refile] [--toolkit-prefix <p>] [--toolkit-space <s>]
+a11y-genie cards [<scan> | --site <origin>] [--offline]
+a11y-genie cards [<scan> | --site <origin>] --toolkit [--yes] [--refile] [--toolkit-prefix <p>] [--toolkit-space <s>]
 ```
 
 ```sh
 a11y-genie cards "<the folder scan wrote>"
+a11y-genie cards --site http://localhost:5173
 a11y-genie cards
 ```
 
-`<scan>` is a scan folder, or the `scan.json` in it. Without it, `cards` reads the latest scan of the only site in
-the scans folder, and refuses when the folder holds scans of more than one site. It needs no browser and no
-network.
+`<scan>` is a scan folder, or the `scan.json` in it. Without it, `cards` reads the latest scan of the site `--site`
+names (an origin, such as `http://localhost:5173`), or of the only site in the scans folder, and refuses when the
+folder holds scans of more than one site and `--site` names none of them. `<scan>` and `--site` together are a
+refusal. It needs no browser and no network.
 
 Once the cards are written, `cards` looks for ToolKit: it asks PowerShell (`pwsh`, else `powershell`) to run the
 package's `toolkit/handoff.ps1 -Probe`, and its last line says what that found, such as
@@ -135,6 +138,25 @@ Exit 0; 2 on a refusal, with nothing written or filed; 2 too when ToolKit refuse
 filed and the card files written; 4 when ToolKit refuses a card after others were filed, which stay filed and on
 `filed.json` ([EXIT-CODES.md](EXIT-CODES.md)). The card's shape and its file name are in
 [ARCHITECTURE.md](ARCHITECTURE.md), *Cards*; filing is in *Filing in ToolKit*.
+
+### `report`
+
+Writes `report.md` and `report.html` again, into the scan folder, from its `scan.json`, with the version of
+A11y Genie that runs it: nothing is scanned, and no browser or network is used. Use it after an upgrade, to see a
+stored scan in this version's reports, or when a report was deleted.
+
+```sh
+a11y-genie report [<scan> | --site <origin>] [--format md,html]
+```
+
+```sh
+a11y-genie report "<the folder scan wrote>"
+a11y-genie report --site http://localhost:5173 --format html
+```
+
+`<scan>` and `--site` are as for `cards`. `--format` takes `md` and `html`, both by default; `json` is a refusal,
+since `scan.json` is the record the reports are made from and is never written again. The reports it writes
+replace those in the folder. Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 
 ### `rules`
 
@@ -182,7 +204,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--storage-state` | a file | none | A Playwright storage state file, for signed-in pages. It is read, never copied into the scan, and never printed | scan, check, narrate |
 | `--json` | none | off | Print `scan.json` on stdout. Everything else goes to stderr | scan, check, narrate, rules |
 | `--out` | a folder | the per-user scans folder | Where the scan folder goes | scan, check, narrate |
-| `--format` | `md`, `json` or `html`, or several separated by commas; repeatable | `md,json,html` | Which reports to write beside `scan.json`, which is always written | scan, check, narrate |
+| `--format` | `md`, `json` or `html`, or several separated by commas; repeatable | `md,json,html` | Which reports to write beside `scan.json`, which is always written. For `report`: `md` and `html` only, both by default | scan, check, narrate, report |
 | `--browser-channel` | `chrome`, `msedge` or `chromium` | `chrome` | Which browser to launch. `chrome` and `msedge` are the ones installed on this machine; `chromium` is Playwright's own, downloaded once if it is not there yet | scan, check, narrate |
 | `--no-download` | none | off | Never download Playwright's Chromium: with no Chrome, refuse instead | scan, check, narrate |
 | `--allow-private` | none | off | Let a public page reach loopback, link-local and private addresses, which are blocked by default. A target that is itself one of them is never limited | scan, check, narrate |
@@ -191,6 +213,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--same-origin` | none | off | Abort every request to an origin other than the page's own, and say so in the report. Some of the page's content may then be missing. Not stopped: a WebSocket opened from a dedicated worker, a shared worker's requests, and WebRTC ([SECURITY.md](../SECURITY.md), *Known gaps*) | scan, check, narrate |
 | `--offline` | none | off | Only a page on this machine (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) can be scanned. Every request the page makes off this machine is aborted and noted. The browser is also launched so that what it starts on its own stays on the machine: every connection off it goes to a proxy on this machine that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` and `*.localhost` ([ARCHITECTURE.md](ARCHITECTURE.md), *--offline at the launch*). No browser is downloaded. For `cards`, ToolKit is not looked for | scan, check, narrate, cards |
 | `--commit` | a sha, tag or branch name | `GITHUB_SHA` when it is set | The commit the scan is of, recorded in `scan.json`. Letters, digits, `.`, `_`, `/` and `-`, up to 100 | scan, check, narrate |
+| `--site` | an origin, such as `http://localhost:5173` | the only site in the scans folder | Read the latest scan of this site instead of naming a scan folder | cards, report |
 | `--toolkit` | none | off | Also file each card in ToolKit, through its own `NewPrompt`, worst first; it asks once, and files nothing already on `filed.json` for that Space | cards |
 | `--yes` | none | off | With `--toolkit`: file without asking. Needed when there is no terminal | cards |
 | `--refile` | none | off | With `--toolkit`: file again the cards already filed in that Space | cards |

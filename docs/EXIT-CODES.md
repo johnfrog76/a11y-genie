@@ -55,7 +55,7 @@ before its last step (a step that fails on the page, a page a network rule stopp
 the `workflows` of a `scan --config`: a flow not narrated to its end makes the scan exit 1.
 
 `rules` exits 0 on success and 2 on a refusal; it scans nothing. So does `prompt`, which prints the prompt file
-and takes no argument, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
+and takes no argument, and so does `report`, which writes the reports of a stored scan again, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
 the scan has no open finding and there is no card to write; 2 on a refusal, with no card written. A failure to write
 after the first card was written is not a refusal: it is exit 3.
 
@@ -147,7 +147,15 @@ browser opens, too.
 | ToolKit refuses the first card (exit 2, the card files written) | `ToolKit refused the card "<title>": <ToolKit's sentence>` | `nothing was filed. The cards are written in <folder>/cards.` |
 | ToolKit refuses a later card (exit 4) | `ToolKit refused the card "<title>" after 2 cards were filed: <ToolKit's sentence>` | `the filed cards are on <site>/filed.json; run the same command again to file the rest.` |
 | `cards` with no `<scan>`, and no scan in the scans folder | `there is no scan in the scans folder for cards to read: <scans>` | `scan first: a11y-genie scan <url>. A scan written under --out is read by giving its folder: a11y-genie cards <scan>` |
-| `cards` with no `<scan>`, and scans of more than one site in the scans folder | `the scans folder holds scans of 2 sites, so cards cannot tell which one to read.` | `give the scan folder to read, such as a11y-genie cards "<scans>/http_127.0.0.1-4173/2026-11-19T20-14-03Z". The sites: http_127.0.0.1-4173, http_localhost-5173.` (three at most, then `, and 2 more`) |
+| `cards` or `report` with no `<scan>` and no `--site`, and scans of more than one site in the scans folder | `the scans folder holds scans of 2 sites, so cards cannot tell which one to read.` | `name one with --site <origin>, or give the scan folder to read, such as a11y-genie cards "<scans>/http_127.0.0.1-4173/2026-11-19T20-14-03Z". The sites: http://127.0.0.1:4173, http://localhost:5173.` (three at most, then `, and 2 more`; each by the origin its latest scan is of) |
+| `--site` with a `<scan>` as well | `cards takes a scan folder or --site, and got both.` | `give one: the scan folder to read, or --site <origin> for that site's latest scan.` |
+| A `--site` that is not an `http:` or `https:` origin | `--site is a site's origin, such as http://localhost:5173, and got: "localhost:5173"` | `give the scheme, the host and the port the site was scanned at.` |
+| A `--site` with no scan in the scans folder | `there is no scan of http://example.com in the scans folder for cards to read.` | `the sites with scans: http://localhost:5173.` (or, with none, `scan it first: a11y-genie scan http://example.com`) |
+| `report --format json` | `report writes report.md and report.html, and scan.json is the record it reads them from: it is never written again.` | `use --format md, html, or md,html.` |
+| `report` with an unknown `--format` | `unknown --format: pdf` | `use md or html, or both, separated by a comma.` |
+| An argument after `report`'s first | `report takes one scan folder, and got more: "b"` | `run a11y-genie --help to see what exists so far.` |
+| A `report` `<scan>` it cannot read | as for `cards` | as for `cards` |
+| A scan folder `report` cannot write in | `cannot write the reports in <folder>: EACCES` | `give a scan folder you may write to.` |
 | A `cards` `<scan>` that is missing, unreadable, not JSON, over 50 MB, of another `schema` major, or not held by the schema | as for `--baseline`, naming `the scan`: `the scan cannot be read: <path> (ENOENT)`, `the scan is not a scan.json: <path> is not JSON.`, `the scan is not a scan.json A11y Genie wrote: ...` | as for `--baseline` |
 | A scan folder `cards` cannot write in | `cannot write the cards in <folder>/cards: EACCES` | `give a scan folder you may write to.` |
 | A `--baseline` of another site | `--baseline is a scan of http://127.0.0.1:9, and this check is of http://127.0.0.1:8.` | `comparing two sites' findings means nothing: give a baseline of the same site, or scan this one first for one.` |

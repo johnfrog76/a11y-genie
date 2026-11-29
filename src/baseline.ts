@@ -173,8 +173,24 @@ export function sitesIn(root: string): { site: string; latest: string }[] {
 export const SITES_NAMED = 3;
 
 /**
- * The latest scan of the only site in the scans folder `root`, for a command given no `<scan>`; a refusal
- * when it holds no scan, or scans of more than one site, whose hint lists them.
+ * The sites in `sites`, by the origin each one's newest scan says it is of (`http://localhost:5173`), the form
+ * `--site` takes: at most SITES_NAMED, then ", and N more". A scan that cannot be read is named by its folder.
+ */
+function siteList(sites: { site: string; latest: string }[]): string {
+  const named = sites.slice(0, SITES_NAMED).map((s) => {
+    try {
+      return shown(readScanFile(s.latest, "the scan").target.origin);
+    } catch {
+      return shown(s.site);
+    }
+  });
+  const more = sites.length - named.length;
+  return `${named.join(", ")}${more > 0 ? `, and ${more} more` : ""}`;
+}
+
+/**
+ * The latest scan of the only site in the scans folder `root`, for a command given no `<scan>` and no `--site`; a
+ * refusal when it holds no scan, or scans of more than one site, whose hint lists them.
  */
 export function latestScanOfOnlySite(root: string, command: string): string {
   const sites = sitesIn(root);
@@ -186,15 +202,81 @@ export function latestScanOfOnlySite(root: string, command: string): string {
     );
   }
   if (sites.length > 1) {
-    const named = sites.slice(0, SITES_NAMED).map((s) => shown(s.site));
-    const more = sites.length - named.length;
     throw new Refusal(
       `the scans folder holds scans of ${sites.length} sites, so ${command} cannot tell which one to read.`,
-      `give the scan folder to read, such as a11y-genie ${command} "${shown(only.latest)}". ` +
-        `The sites: ${named.join(", ")}${more > 0 ? `, and ${more} more` : ""}.`,
+      `name one with --site <origin>, or give the scan folder to read, such as a11y-genie ${command} "${shown(only.latest)}". ` +
+        `The sites: ${siteList(sites)}.`,
     );
   }
   return only.latest;
+}
+
+/** `--site`'s value as an origin, `http://localhost:5173`; a refusal for anything that is not one. */
+export function siteOrigin(site: string): string {
+  let url: URL | undefined;
+  try {
+    url = new URL(site);
+  } catch {
+    url = undefined;
+  }
+  if (
+    url === undefined ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    !/^https?:\/\//i.test(site)
+  ) {
+    throw new Refusal(
+      `--site is a site's origin, such as http://localhost:5173, and got: ${JSON.stringify(shown(site).slice(0, 80))}`,
+      "give the scheme, the host and the port the site was scanned at.",
+    );
+  }
+  return url.origin;
+}
+
+/**
+ * The latest scan of the site `--site` names, in the scans folder `root`: its own folder first, then the folder of
+ * the old name (scans written before issue #162), whose scan is used only when it says it is of this origin, since
+ * that name was shared by http and https. A refusal when there is none, whose hint lists the sites there are.
+ */
+export function latestScanOfSite(root: string, site: string, command: string): string {
+  const origin = siteOrigin(site);
+  const own = latestScanFolder(root, origin);
+  if (own !== undefined) return own;
+  const old = latestScanFolder(root, origin, new Set(), true);
+  if (old !== undefined) {
+    try {
+      if (readScanFile(old, "the scan").target.origin === origin) return old;
+    } catch {
+      // A scan of the old name that cannot be read cannot say whose it is: it is passed over.
+    }
+  }
+  const sites = sitesIn(root);
+  throw new Refusal(
+    `there is no scan of ${shown(origin)} in the scans folder for ${command} to read.`,
+    sites.length === 0
+      ? `scan it first: a11y-genie scan ${shown(origin)}`
+      : `the sites with scans: ${siteList(sites)}.`,
+  );
+}
+
+/**
+ * The scan a command reads: `<scan>` when it is given; else the latest scan of the site `--site` names; else the
+ * latest scan of the only site in the scans folder. `<scan>` and `--site` together are a refusal.
+ */
+export function scanToRead(
+  given: string | undefined,
+  site: string | undefined,
+  root: string,
+  command: string,
+): string {
+  if (given !== undefined && given !== "" && site !== undefined) {
+    throw new Refusal(
+      `${command} takes a scan folder or --site, and got both.`,
+      `give one: the scan folder to read, or --site <origin> for that site's latest scan.`,
+    );
+  }
+  if (given !== undefined && given !== "") return given;
+  if (site !== undefined) return latestScanOfSite(root, site, command);
+  return latestScanOfOnlySite(root, command);
 }
 
 /**
