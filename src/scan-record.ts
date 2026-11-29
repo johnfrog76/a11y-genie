@@ -388,6 +388,22 @@ export function originOf(url: string): string {
 }
 
 /**
+ * Whether the page ended somewhere other than the address asked for: a redirect was followed, or it ended on
+ * another address. An address that only reads differently once parsed is not one: `http://localhost:5173` is
+ * `http://localhost:5173/`, the root's slash added by the URL parser, not by the server (#265).
+ */
+export function wasRedirected(page: Pick<RecordPage, "url" | "requestedUrl" | "redirects">): boolean {
+  if ((page.redirects ?? 0) > 0) return true;
+  const requested = page.requestedUrl ?? page.url;
+  if (requested === page.url) return false;
+  try {
+    return new URL(requested).href !== new URL(page.url).href;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * `scan.json` as it is written: two-space JSON and a newline. The page's text is kept exactly; the control
  * characters JSON.stringify leaves raw (DEL, C1, the bidirectional controls) are written as `\u` escapes,
  * so neither the file nor `--json` on a terminal carries one (src/printable.ts).
