@@ -52,6 +52,17 @@ It takes one address, which must start with `http://` or `https://`. To scan a b
 `--config`, the address is optional when the file has a `baseUrl`; one given here takes its place. `--states` and
 `--config` cannot be used together.
 
+It prints how many problems it found, by impact, then each one, worst first: its impact, the report's short title,
+the page and how many elements. It lists 10 at most, then says how many more `report.md` lists. Advice and
+*needs review* items are counted on lines of their own, not listed. Under `--json` these lines go to stderr.
+
+```text
+Found 3 problems on http://localhost:5173/, worst first: 2 critical, 1 serious, 0 moderate, 0 minor.
+  critical  Button with no name, on home (1 element)
+  critical  Image with no text alternative, on home (2 elements)
+  serious   Text too faint to read, on home (3 elements)
+```
+
 Exit 0: no violation at or above `--fail-on`. Exit 1: a violation, or a page or state that could not be scanned.
 Exit 2: a refusal. When the site was scanned before, the first line says what is new and what is fixed since
 then, or why the two cannot be compared; the exit reads only this scan. See [EXIT-CODES.md](EXIT-CODES.md).
@@ -60,7 +71,8 @@ then, or why the two cannot be compared; the exit reads only this scan. See [EXI
 
 Scans as `scan` does, with the same flags, then compares with an earlier scan, by finding and element: each
 finding is *new*, *still open* or *fixed*. Its first line counts them, such as `2 fixed, 0 new, 3 still open
-(worst: serious, color-contrast on settings)`.
+(worst: serious, color-contrast on settings)`. Then it lists the open findings as `scan` does; a new one's
+line ends `, new`, and a fixed one is not listed.
 
 ```sh
 a11y-genie check --baseline <scan> [<url>] [scan's flags]
