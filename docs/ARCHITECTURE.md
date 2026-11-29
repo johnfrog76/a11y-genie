@@ -1169,8 +1169,9 @@ fallback.
 finding is one rule on one page with every element it hit (D6), so one card is "fix contrast on the settings page",
 however many grey labels and states it covers. A card is made from the record and nothing else: no browser, no
 network, and the same `scan.json` always gives the same cards. A card's file is its title as a heading (the
-finding's `title`), its type (`Bug` for a violation, `Task` for advice), and its body, the text a later ToolKit
-hand-off gives as the card's description:
+reports' short title from `src/plain.ts`, then `on <page>`, as `cardTitle` makes it; axe-core's `help` for a rule
+with no words of A11y Genie's own), its type (`Bug` for a violation, `Task` for advice or a checklist Fail), and its
+body, the text a later ToolKit hand-off gives as the card's description:
 
 - the rule, with the axe-core version (or *A11y Genie's own check*) and each WCAG criterion in plain words
   (`src/plain.ts`; an advice finding gives them as context, since advice is never a failure); the impact; the page,
@@ -1206,8 +1207,9 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   `--site` takes an origin, `http://localhost:5173`: its folder is found by the origin key, then by the old name,
   whose scan is used only when it says it is of that origin, since the old name was shared by `http` and `https`.
   `<scan>` and `--site` together are refused. A site folder of
-  the old name, from before issue #162, counts only when no folder of the new name holds a scan, so a site scanned
-  before and after that change is one site. The lookup reads
+  the old name, from before issue #162, is left out only when a folder of the new name is of the same site, told by
+  the `target.origin` of its newest `scan.json`, so a site scanned before and after that change is one site, and
+  another site's old folder still counts. When that `scan.json` cannot be read, no old folder is left out. The lookup reads
   the per-user scans folder (or `A11Y_GENIE_SCANS_DIR`) only: a scan written under `--out` is read by giving its
   folder. The `scan.json` is read as `check` reads its baseline (`src/baseline.ts`): held to the 50 MB limit,
   parsed as JSON only, and checked against `schema/scan-1.json` before a field is read. A refusal writes nothing.

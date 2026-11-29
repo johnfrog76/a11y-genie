@@ -261,15 +261,15 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Images must have alternative text on everything.html (`cards/axe-image-alt-everything.html-de729954.md`)
-2. Bug: An element reacts to a click, but it is not a control: a keyboard cannot reach it and a screen reader does not name it on everything.html (`cards/genie-click-on-non-control-everything.html-a1688aa9.md`)
-3. Bug: Elements must meet minimum color contrast ratio thresholds on everything.html (`cards/axe-color-contrast-everything.html-de284b85.md`)
-4. Bug: Keyboard focus moves to this element, and nothing about it changes on screen on everything.html (`cards/genie-focus-visible-everything.html-37dab767.md`)
-5. Bug: Heading levels should only increase by one on everything.html (`cards/axe-heading-order-everything.html-ea3f56fa.md`)
-6. Bug: All page content should be contained by landmarks on everything.html (`cards/axe-region-everything.html-a983009f.md`)
+1. Bug: Image with no text alternative on everything.html (`cards/axe-image-alt-everything.html-de729954.md`)
+2. Bug: Clickable element that is not a control on everything.html (`cards/genie-click-on-non-control-everything.html-a1688aa9.md`)
+3. Bug: Text too faint to read on everything.html (`cards/axe-color-contrast-everything.html-de284b85.md`)
+4. Bug: No visible sign of keyboard focus on everything.html (`cards/genie-focus-visible-everything.html-37dab767.md`)
+5. Bug: Heading that skips a level on everything.html (`cards/axe-heading-order-everything.html-ea3f56fa.md`)
+6. Bug: Content outside every landmark on everything.html (`cards/axe-region-everything.html-a983009f.md`)
 7. Task: Shown by color alone on everything.html (`cards/manual-color-alone-everything.html-c3caa608.md`)
-8. Bug: Headings should not be empty on everything.html (`cards/axe-empty-heading-everything.html-20d017e1.md`)
-9. Task: The page has no skip link among its first three tabbable elements on everything.html (`cards/genie-skip-link-everything.html-88738fdf.md`)
+8. Bug: Empty heading on everything.html (`cards/axe-empty-heading-everything.html-20d017e1.md`)
+9. Task: No skip link on everything.html (`cards/genie-skip-link-everything.html-88738fdf.md`)
 
 ## Needs review
 
@@ -305,7 +305,7 @@ A person's answers to the questions automated rules cannot answer, given with `a
 - Is the focus indicator easy to see against every background it lands on? Not asked yet.
 - Does every image's alternative text say what the image is for? Not asked yet.
 - Do headings and labels describe what follows them? Not asked yet.
-- Is anything shown by color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
+- Is everything shown by more than color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
 - Zoom to 200%: is everything still readable and usable? Not asked yet.
 - At 320 px wide, does the page work without scrolling sideways? Not asked yet.
 - Do error messages say which field and how to fix it? Not asked yet.

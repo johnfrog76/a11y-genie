@@ -1,8 +1,8 @@
-# All page content should be contained by landmarks on everything.html
+# Content outside every landmark on everything.html
 
 **Type:** Bug
 
-**Rule:** `region` (axe-core 0.0.0).
+**Rule:** `axe/region` (axe-core 0.0.0).
 **Impact:** moderate. **Page:** everything.html (`/everything.html`), in default.
 
 Some content sits outside every landmark, so a screen-reader user who moves through the page by its landmarks can miss it.
