@@ -65,8 +65,8 @@ Flags:
   --browser-channel  which browser to launch: chrome (the default) or msedge, installed on this machine,
                      or chromium, Playwright's own, downloaded once if it is not there yet
   --no-download      never download Playwright's Chromium: with no Chrome, refuse instead (--offline does too)
-  --no-shots         take no element shots: report.html shows each finding's first three elements as the
-                     scan saw them, unless this is given
+  --no-shots         take no pictures of the elements. Without it, the reports show each finding's first
+                     three elements as the scan saw them.
   --allow-private    let a public page reach loopback, link-local and private addresses, which
                      are blocked by default. A target that is itself one of them is never limited
   --tags <list>      run exactly these axe-core tags, comma-separated, such as wcag2a,wcag2aa,best-practice.
