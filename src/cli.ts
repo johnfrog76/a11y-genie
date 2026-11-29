@@ -88,7 +88,8 @@ Flags:
   --reason <text>    ignore only: why the finding is set aside, one line, at most 500 characters
   --remove           ignore only: take an ignore back
   --answers <file>   checklist only: take the answers from this file, the same JSON checklist.json holds,
-                     and ask nothing (needed when there is no terminal)
+                     and ask nothing (needed when there is no terminal). It replaces every answer already
+                     saved in checklist.json
   --toolkit          cards only: also file each card in ToolKit, through its own NewPrompt, worst first.
                      It asks once before filing, and files nothing already filed in that Space
   --yes              cards --toolkit: file without asking (needed when there is no terminal)
