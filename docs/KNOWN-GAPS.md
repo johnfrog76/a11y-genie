@@ -120,9 +120,8 @@ These are planned and not built yet. Each one comes off this list in the same ch
 - **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
-- **The checklist and ignores.** A guided checklist of the questions a scan cannot answer, asked page by page
-  with your answers kept on the scan; and a way to set a finding aside with a reason, which every report still
-  shows.
+- **The checklist.** A guided checklist of the questions a scan cannot answer, asked page by page with your
+  answers kept on the scan.
 - **npm.** A11y Genie is not on npm yet, so `npx a11y-genie` does not work. Until it is, build it from a clone
   (the [README](../README.md), *Quick start*).
 

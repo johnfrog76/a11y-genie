@@ -8,6 +8,8 @@
  * browser is opened.
  */
 
+import { applyIgnores, fixedIgnores, withoutIgnored } from "./ignores.js";
+import { ignoredPath, readIgnored } from "./ignored-ledger.js";
 import { printRunBanner } from "./banner.js";
 import { readScanFile } from "./baseline.js";
 import {
@@ -24,6 +26,7 @@ import { pageKeyOf } from "./map-axe.js";
 import {
   finish,
   parseFlags,
+  preparedOrigin,
   prepareScan,
   runPrepared,
   SCAN_FLAGS,
@@ -115,10 +118,14 @@ export async function checkCommand(args: string[], helpHint: string): Promise<vo
     );
   }
   checkComparable(baseline, prepared);
+  // The site's ignores, read before anything is scanned. An ignored finding never fails the check: it is taken out
+  // of both scans before they are compared, and one the baseline had that is gone now reads as fixed under Ignored.
+  const ignores = readIgnored(ignoredPath(prepared.root, preparedOrigin(prepared)));
   printRunBanner(prepared.json);
 
-  const now = await runPrepared(prepared);
-  const record = checkRecord(now, { path: baselinePath, record: baseline });
+  const now = applyIgnores(await runPrepared(prepared), ignores);
+  const compared = checkRecord(now, { path: baselinePath, record: withoutIgnored(baseline, ignores) });
+  const record = { ...compared, ignored: [...compared.ignored, ...fixedIgnores(ignores, baseline, now)] };
   const folder = writeScan(prepared, record);
   finish(record, prepared, [
     checkLine(record),

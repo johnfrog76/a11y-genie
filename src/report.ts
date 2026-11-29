@@ -308,6 +308,54 @@ function cardLines(record: ScanRecord): string[] {
   ];
 }
 
+/** Whole days from `date` (`YYYY-MM-DD`) to the day `at` (an ISO time) is in; never below 0. */
+export function daysSince(date: string, at: string): number {
+  const days = Math.round((Date.parse(at.slice(0, 10)) - Date.parse(date)) / 86_400_000);
+  return Number.isFinite(days) && days > 0 ? days : 0;
+}
+
+/** When an ignore was set, against the day of this scan: "on 2026-11-19, 9 days before this scan". */
+export function ignoredWhen(date: string, at: string): string {
+  const days = daysSince(date, at);
+  return `on ${date}, ${days === 0 ? "the day of this scan" : `${plural(days, "day", "days")} before this scan`}`;
+}
+
+/**
+ * The findings a person set aside with `a11y-genie ignore`, each with its reason, when, and every element this scan
+ * found, so a new one is seen; on a check, one found no longer reads as fixed. Never dropped, never counted.
+ */
+function ignoredLines(record: ScanRecord): string[] {
+  if (record.ignored.length === 0) return [];
+  const out = [
+    "## Ignored",
+    "",
+    "A person set these aside, each with a reason. They never change the exit and get no card, and every scan still looks for them: what it found is listed here.",
+    "",
+  ];
+  for (const item of record.ignored) {
+    const finding = item.finding;
+    const title =
+      finding === undefined ? item.id : (wordingOf(finding.rule, finding.kind)?.title ?? finding.plain);
+    out.push(
+      `### ${plainText(title)}`,
+      "",
+      `- Finding: ${inlineCode(item.id)}`,
+      `- Reason: ${plainText(item.reason)}`,
+      `- Ignored ${ignoredWhen(item.date, record.startedAt)}`,
+    );
+    if (finding === undefined) {
+      out.push(
+        `- ${item.status === "fixed" ? "Fixed: this check no longer finds it." : "Not found by this scan."}`,
+        "",
+      );
+      continue;
+    }
+    out.push(`- Impact: ${finding.impact}`, `- Page: ${inlineCode(finding.page)}`, "");
+    for (const element of finding.elements) out.push(...elementLines(element), "");
+  }
+  return out;
+}
+
 export function renderReport(record: ScanRecord): string {
   const out: string[] = [];
   const { summary, engine } = record;
@@ -435,6 +483,7 @@ export function renderReport(record: ScanRecord): string {
       }
     }
   }
+  out.push(...ignoredLines(record));
 
   if (record.workflows.length > 0) {
     out.push(

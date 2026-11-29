@@ -33,6 +33,7 @@ import {
   emptyScanSentence,
   HTML_LIMIT,
   IMPACT_LABEL,
+  ignoredWhen,
   sameOrigin,
   STOPPED_LABEL,
 } from "./report.js";
@@ -472,6 +473,43 @@ ${cards}
 </section>`;
 }
 
+/** The findings a person set aside, as report.md lists them under *Ignored*. */
+function ignoredSection(record: ScanRecord): Html {
+  if (record.ignored.length === 0) return NOTHING;
+  const cards = record.ignored.map((item, index) => {
+    const id = `ignored-${index + 1}`;
+    const finding = item.finding;
+    const title =
+      finding === undefined ? item.id : (wordingOf(finding.rule, finding.kind)?.title ?? finding.plain);
+    const found =
+      finding === undefined
+        ? markup`<dt>Now</dt>
+<dd>${item.status === "fixed" ? "Fixed: this check no longer finds it." : "Not found by this scan."}</dd>`
+        : markup`<dt>Impact</dt>
+<dd>${finding.impact}</dd>
+<dt>Page</dt>
+<dd>${code(finding.page)}</dd>`;
+    return markup`<section class="card" aria-labelledby="${id}">
+<h3 id="${id}">${title}</h3>
+<dl class="facts">
+<dt>Finding</dt>
+<dd>${code(item.id)}</dd>
+<dt>Reason</dt>
+<dd>${item.reason}</dd>
+<dt>Ignored</dt>
+<dd>${ignoredWhen(item.date, record.startedAt)}</dd>
+${found}
+</dl>
+${finding === undefined ? NOTHING : findingElements(finding)}
+</section>`;
+  });
+  return markup`<section aria-labelledby="ignored">
+<h2 id="ignored">Ignored</h2>
+<p>A person set these aside, each with a reason. They never change the exit and get no card, and every scan still looks for them: what it found is listed here.</p>
+${cards}
+</section>`;
+}
+
 /** Each narrated flow with its transcript. The Play button (spec D4) is a later part of the report. */
 function flowsSection(record: ScanRecord): Html {
   if (record.workflows.length === 0) return NOTHING;
@@ -550,6 +588,7 @@ function contents(record: ScanRecord, open: number): Html {
   }
   if (cardsOf(record).length > 0) links.push(["cards", "Cards"]);
   if (record.needsReview.length > 0) links.push(["needs-review", "Needs review"]);
+  if (record.ignored.length > 0) links.push(["ignored", "Ignored"]);
   if (record.workflows.length > 0) links.push(["flows", "Narrated flows"]);
   if (record.pages.some((page) => (page.stopped ?? []).length > 0)) {
     links.push(["stopped", "What the page tried, and was stopped"]);
@@ -565,6 +604,7 @@ function quotes(record: ScanRecord): boolean {
   return (
     record.findings.some((finding) => finding.status !== "fixed") ||
     record.needsReview.length > 0 ||
+    record.ignored.some((item) => item.finding !== undefined) ||
     record.workflows.length > 0 ||
     record.pages.some((page) => (page.stopped ?? []).some((entry) => entry.examples.length > 0))
   );
@@ -610,6 +650,7 @@ ${findings}
 ${fixedSection(record)}
 ${cardsSection(record)}
 ${needsReviewSection(record)}
+${ignoredSection(record)}
 ${flowsSection(record)}
 ${stoppedSection(record.pages)}
 ${cannotSeeSection(record)}

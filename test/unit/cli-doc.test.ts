@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CARDS_FLAGS } from "../../src/cards-command.js";
 import { CHECK_FLAGS } from "../../src/check-command.js";
 import { REPORT_FLAGS } from "../../src/report-command.js";
+import { IGNORE_FLAGS } from "../../src/ignore-command.js";
 import { NARRATE_FLAGS } from "../../src/narrate-command.js";
 import { rulesCommand } from "../../src/rules-command.js";
 import { DEFAULT_FORMATS, SCAN_FLAGS } from "../../src/scan-command.js";
@@ -22,6 +23,7 @@ const COMMANDS: Record<string, string[]> = {
   narrate: Object.keys(NARRATE_FLAGS),
   cards: Object.keys(CARDS_FLAGS),
   report: Object.keys(REPORT_FLAGS),
+  ignore: Object.keys(IGNORE_FLAGS),
   rules: RULES_FLAGS,
   prompt: [],
 };
@@ -104,7 +106,7 @@ describe("docs/CLI.md", () => {
   });
 
   it("does not document a command that does not work yet", () => {
-    for (const coming of ["checklist", "ignore"]) {
+    for (const coming of ["checklist"]) {
       expect(doc, coming).not.toMatch(new RegExp(`^### \`${coming}\``, "m"));
     }
   });

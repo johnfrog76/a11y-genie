@@ -4,6 +4,8 @@
  * src/cli.ts dispatches to `scanCommand`; src/check-command.ts runs the same parts around its comparison.
  */
 
+import { applyIgnores, withoutIgnored } from "./ignores.js";
+import { ignoredPath, readIgnored } from "./ignored-ledger.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -23,7 +25,7 @@ import { DEFAULT_FAIL_ON, parseFailOn, parseTags } from "./rule-flags.js";
 import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
 import { planScan, type ScanPlan } from "./scan-plan.js";
-import { scanJson, type ScanRecord } from "./scan-record.js";
+import { originOf, scanJson, type ScanRecord } from "./scan-record.js";
 import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.js";
 
 const SERVE_HINT =
@@ -365,6 +367,11 @@ export function finish(record: ScanRecord, prepared: PreparedScan, lines: string
   process.exitCode = record.exit;
 }
 
+/** The origin a prepared run's record will be filed under: its first page's, as the record's `target.origin` is. */
+export function preparedOrigin(prepared: PreparedScan): string {
+  return originOf(prepared.run.pages?.[0]?.url ?? prepared.run.url);
+}
+
 /**
  * `a11y-genie scan`: scans, compares with the site's previous scan when there is one (its first line and
  * `summary.sincePrevious`, nothing else), writes the scan folder, and exits 0 with no violation at or above
@@ -373,10 +380,17 @@ export function finish(record: ScanRecord, prepared: PreparedScan, lines: string
 export async function scanCommand(args: string[], helpHint: string): Promise<void> {
   const { values, positionals } = parseFlags(args, SCAN_FLAGS, helpHint);
   const prepared = prepareScan(values as ScanFlagValues, positionals, "scan", helpHint);
+  // The site's ignores are read before anything is scanned, so a ledger that does not read is refused first.
+  const ignores = readIgnored(ignoredPath(prepared.root, preparedOrigin(prepared)));
   printRunBanner(prepared.json);
-  let record = await runPrepared(prepared);
+  let record = applyIgnores(await runPrepared(prepared), ignores);
   const previous = previousScan(prepared.root, record.target.origin);
-  if (previous !== undefined) record = withPrevious(record, previous);
+  if (previous !== undefined) {
+    record = withPrevious(
+      record,
+      "record" in previous ? { record: withoutIgnored(previous.record, ignores) } : previous,
+    );
+  }
   const folder = writeScan(prepared, record);
   const since = sincePreviousLine(record);
   finish(record, prepared, [...(since === undefined ? [] : [since]), ...scanLines(record, prepared, folder)]);

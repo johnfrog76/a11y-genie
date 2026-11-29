@@ -21,12 +21,14 @@ A scan with no findings says how much it checked. It never tells you a site has 
 **`--fail-on <impact>`** (`critical`, `serious`, `moderate` or `minor`; default `minor`, so any violation fails the
 run) sets the lowest impact that makes the exit 1. With `--fail-on serious`, a page whose only findings are
 moderate exits 0: the findings are still in `scan.json` and `report.md`, and the command line says
-`None is serious or worse, so the exit is 0 (--fail-on serious).` Three things never depend on it:
+`None is serious or worse, so the exit is 0 (--fail-on serious).` Four things never depend on it:
 
 - A page that was **not scanned** always exits 1.
 - *Advice* never changes the exit.
 - *Needs review* items (what axe-core or an own check could not decide, so a person looks) never change the exit, with any
   `--fail-on`. They are counted in `summary.needsReview` and listed, and the command line says how many.
+- *Ignored* findings (set aside by a person with `a11y-genie ignore`) never change the exit either; every report
+  lists them, with the reason.
 
 `scan.json` records the floor in `options.failOn`, and its `exit` is the code the run ends with.
 
@@ -55,7 +57,7 @@ before its last step (a step that fails on the page, a page a network rule stopp
 the `workflows` of a `scan --config`: a flow not narrated to its end makes the scan exit 1.
 
 `rules` exits 0 on success and 2 on a refusal; it scans nothing. So does `prompt`, which prints the prompt file
-and takes no argument, and so does `report`, which writes the reports of a stored scan again, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
+and takes no argument, and so does `ignore`, which sets a finding aside, and so does `report`, which writes the reports of a stored scan again, and so does `cards`, which writes the cards of a stored scan: 0 when it wrote them, or when
 the scan has no open finding and there is no card to write; 2 on a refusal, with no card written. A failure to write
 after the first card was written is not a refusal: it is exit 3.
 
@@ -156,6 +158,14 @@ browser opens, too.
 | An argument after `report`'s first | `report takes one scan folder, and got more: "b"` | `run a11y-genie --help to see what exists so far.` |
 | A `report` `<scan>` it cannot read | as for `cards` | as for `cards` |
 | A scan folder `report` cannot write in | `cannot write the reports in <folder>: EACCES` | `give a scan folder you may write to.` |
+| `ignore` with no finding id | `ignore needs the id of the finding to set aside.` | `give it as report.md shows it, such as: a11y-genie ignore "axe/color-contrast@home" --reason "<why>"` |
+| `ignore` with no `--reason` (or only spaces), and no `--remove` | `ignore needs --reason: why this finding is set aside, for whoever reads the report.` | `give one in your own words, such as --reason "the vendor widget is replaced in March"` |
+| `ignore` with both `--reason` and `--remove` | `ignore takes --reason to set a finding aside, or --remove to take it back, and got both.` | `give one of the two.` |
+| A `--reason` over 500 characters, or on more than one line | `--reason is one line of at most 500 characters.` | `give a shorter reason, on one line.` |
+| `ignore` with no terminal (an agent, a pipe, CI) | `ignore is a person's decision, and there is no terminal here.` | `run it yourself, in a terminal. An agent or a CI run cannot set a finding aside: fix the finding instead.` |
+| `ignore` of an id the scan did not find | `the scan has no finding axe/nothing@home: <folder>` | `give an id from its findings, such as axe/image-alt@home; report.md lists each one.` |
+| `ignore --remove` of an id not ignored | `axe/image-alt@home is not ignored on this site.` | `the ignored findings: …` (or `nothing is ignored on this site.`) |
+| An `ignored.json` over 5 MB, not JSON, not a ledger A11y Genie wrote, or of another version (`ignore`, `scan` and `check`, before anything is scanned) | `ignored.json is not JSON.` (and the like) | `move ignored.json aside to start again, or run the version that wrote it.` |
 | A `cards` `<scan>` that is missing, unreadable, not JSON, over 50 MB, of another `schema` major, or not held by the schema | as for `--baseline`, naming `the scan`: `the scan cannot be read: <path> (ENOENT)`, `the scan is not a scan.json: <path> is not JSON.`, `the scan is not a scan.json A11y Genie wrote: ...` | as for `--baseline` |
 | A scan folder `cards` cannot write in | `cannot write the cards in <folder>/cards: EACCES` | `give a scan folder you may write to.` |
 | A `--baseline` of another site | `--baseline is a scan of http://127.0.0.1:9, and this check is of http://127.0.0.1:8.` | `comparing two sites' findings means nothing: give a baseline of the same site, or scan this one first for one.` |
