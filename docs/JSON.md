@@ -40,7 +40,7 @@ A finding is one rule on one page, with every element the rule hit on that page.
 | Field | What it holds |
 | --- | --- |
 | `id` | `<source>/<rule>@<page key>`. The key for cards, ignores and the rescan. |
-| `rule.source` | `axe` for axe-core's rules; `genie` for the product's own checks, so far `genie/no-landmarks`, `genie/click-on-non-control` and `genie/skip-link`; `manual` (the checklist) comes later. A `genie` finding has an empty `helpUrl` and carries the WCAG criteria it bears on. |
+| `rule.source` | `axe` for axe-core's rules; `genie` for the product's own checks, so far `genie/no-landmarks`, `genie/click-on-non-control` and `genie/skip-link`; `manual` for a Fail of the guided checklist (see *checklist.json*, below), which is never in `scan.json`. A `genie` finding has an empty `helpUrl` and carries the WCAG criteria it bears on. |
 | `rule.id` | The rule's id. Never empty: an axe-core result with no rule id is dropped, never reported. |
 | `rule.help`, `rule.helpUrl` | axe-core's `help`, as it gave it, and the address of Deque's page about the rule, built from the rule's id and the installed axe-core's version (never taken from axe-core's result, which a page can make up); empty for a rule the installed axe-core does not have, and for a `genie` rule. |
 | `rule.wcag` | The WCAG success criteria in the rule's tags: `wcag143` is `1.4.3`, `wcag1410` is `1.4.10`. Level tags such as `wcag2aa` are left out. Empty for a best-practice rule. |
@@ -127,7 +127,7 @@ finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still val
 | `needsReview` | Worst first, as above; each element has `reason` and `states`, and the item has `elementsCut` when some are not listed |
 | `ignored` | Added in 1.11. The findings a person set aside with `a11y-genie ignore`, read from the site's `ignored.json`: each `{ id, reason, date, scan, finding }`, `finding` being the finding as this scan found it, every element listed. They are not in `findings`, never change the exit or the counts in `summary`, and get no card. On a `check`, an ignored finding of the baseline that the check no longer finds has no `finding` and is `status: "fixed"` |
 | `workflows` | Added in 1.10. The narrated flows, in the order they ran: see *Narrated flows* below. `[]` when none was asked for |
-| `checklist` | `null` until the checklist exists |
+| `checklist` | Always `null`: `scan.json` is never written again once the scan is done, so the checklist's answers are in `checklist.json` beside it (see *checklist.json*, below) |
 | `cannotSee` | What a scan cannot see: the same lines that end `report.md`. The fixed list, then, from 1.9, one line for each page where a native `dialog` was open by `showModal()`, naming the page and its states, which the trap check does not walk (docs/ARCHITECTURE.md, *The keyboard trap*). A page without one adds nothing |
 | `options` | Added in 1.3. The flags that changed what the scan did or how it exited: `failOn` (`critical`, `serious`, `moderate` or `minor`; `minor` by default), `sameOrigin` and `offline` (booleans). `--tags` is `engine.tags`. The report says so when any is set |
 | `baseline` | On a `check` only: `path`, the `--baseline` as it was given; `startedAt`, when the baseline's scan began; `commit`, the baseline's own `target.commit`; and `notScanned`, each `{ page, state }` the baseline asked for and did not scan |
@@ -391,7 +391,8 @@ list in every report, last.
   and the number of `pages`, written "this page" for one and "these 3 pages" for more; the header line reads "90 rules ran on this page" for one page and "90 rules ran on 3 pages" for more).
 - Text from the page is data. Element HTML is in a fenced block, labelled as quoted, cut at 160 characters;
   the fence is longer than any run of backticks inside, and control characters are replaced.
-- *What this scan cannot see* points to the guided checklist, which does not exist yet, and says so.
+- *The checklist*, when the scan folder has a `checklist.json`: every item's answer on every page, with its day and note, or *Not asked yet.* Each Fail is also among the findings, and the summary says how many came from the checklist.
+- *What this scan cannot see* points to `a11y-genie checklist`, or, once there are answers, to the section above.
 
 ## `report.html` (`src/html-report.ts`)
 
@@ -594,3 +595,39 @@ ratio of 4.5:1", or "Element's background color could not be determined due to a
 
 `#9a9a9a` on `#ffffff` measures 2.81 here, not 2.85. And `expectedContrastRatio` is a string, so a
 `required` number has to be read out of it.
+
+## `checklist.json` (`src/checklist.ts`)
+
+The guided checklist's answers, in the scan folder beside `scan.json`: what `a11y-genie checklist` writes, and what
+its `--answers` takes. Its JSON Schema is `schema/checklist-1.json`, in the package.
+
+```json
+{
+  "kind": "a11y-genie-checklist",
+  "version": 1,
+  "scan": "2026-11-19T20:14:03Z",
+  "answers": [
+    { "page": "home", "item": "focus-order", "answer": "pass", "date": "2026-11-28" },
+    { "page": "home", "item": "color-alone", "answer": "fail", "note": "The sale price is shown only in red.", "date": "2026-11-28" }
+  ]
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `kind`, `version` | `a11y-genie-checklist` and `1` |
+| `scan` | The `startedAt` of the scan the answers are about. A `checklist.json` whose `scan` is another scan's is refused. May be left out of an `--answers` file |
+| `answers[].page` | A page's `key`, as `scan.json` names it: one with a state that was scanned |
+| `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `color-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (`src/checklist-items.ts`, which gives each its question and WCAG criteria) |
+| `answers[].answer` | `pass`, `fail`, `not-applicable` or `skip`. An item with no answer has not been asked yet |
+| `answers[].note` | The person's note, one line, at most 500 characters. Always there on a `fail`: what was found |
+| `answers[].date` | The day the answer was given, `YYYY-MM-DD`, in UTC. In an `--answers` file it may be left out, and is then the day the file is read |
+
+A `fail` becomes a finding in the reports and the cards, never in `scan.json`: `id` `manual/<item>@<page>`,
+`rule.source` `manual`, `rule.id` the item, `rule.wcag` its criteria, `kind` `violation`, no elements, and
+`impact` `moderate`. The impact is set by the checklist, not by the person, in this version. The finding's `plain`
+ends with the person's note. It never changes a scan's or a check's exit, since `scan` and `check` never read
+`checklist.json`, and its card is a Task.
+
+The file is read as untrusted input, as a baseline is: at most 1 MB, JSON only, checked against the schema and then
+answer by answer before anything is used.

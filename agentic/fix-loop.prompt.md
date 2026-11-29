@@ -202,8 +202,8 @@ above `options.failOn`. That is worth saying, and it is all a scan can say. Auto
 the problems a person would. A scan can't tell whether focus follows the reading order, whether alternative
 text says what an image is for, whether the page works at 200% zoom, or whether someone with a screen reader
 can finish the page's main task; `cannotSee` lists these. So say what was checked, what is still open, and
-point at what a scan cannot see. The guided checklist for those is not built yet; when it is available, point
-the person at it too.
+point at what a scan cannot see. Tell the person that `a11y-genie checklist` asks those questions page by page;
+the answers are theirs to give, so never answer the checklist yourself.
 
 ## What leaves the machine
 

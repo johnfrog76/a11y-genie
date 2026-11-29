@@ -26,7 +26,7 @@ Gaps G6 and G7 are security limits. [SECURITY.md](../SECURITY.md) lists them too
 
 `a11y-genie cards --toolkit` files one card per finding in ToolKit, through ToolKit's own `NewPrompt`. A card that
 has been filed is not updated by a later scan: `NewPrompt` makes a card, and nothing in ToolKit adds to one already
-filed. So the answers to the questions of a manual checklist, and a
+filed. So the guided checklist's answers given after a card is filed, and a
 rescan's *fixed*, will not reach a card that is already there.
 
 What you can do today: nothing is lost. `a11y-genie check --baseline <scan>` already says which findings are
@@ -133,8 +133,6 @@ These are planned and not built yet. Each one comes off this list in the same ch
 - **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
-- **The checklist.** A guided checklist of the questions a scan cannot answer, asked page by page with your
-  answers kept on the scan.
 - **npm.** A11y Genie is not on npm yet, so `npx a11y-genie` does not work. Until it is, build it from a clone
   (the [README](../README.md), *Quick start*).
 

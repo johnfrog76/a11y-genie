@@ -131,14 +131,14 @@ One card per finding, worst first. `a11y-genie cards` writes them into the `card
 
 ## What this scan cannot see
 
-Automated rules find only some problems. A person has to check what they cannot. The guided checklist (`a11y-genie checklist`) is planned and does not exist yet; until it does, ask these questions by hand:
+Automated rules find only some problems. A person has to check what they cannot: `a11y-genie checklist` asks these questions page by page, and keeps the answers beside this scan.
 
 - Whether focus follows the reading order when you press Tab (WCAG 2.4.3).
 - Whether the focus indicator is easy to see against every background it lands on (WCAG 2.4.7, 1.4.11).
 - A focus indicator drawn away from the element (outside it, its two nearest ancestors' styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).
 - Whether every image's alternative text says what the image is for (WCAG 1.1.1).
 - Whether headings and labels describe what follows them (WCAG 2.4.6).
-- Whether anything is shown by colour alone (WCAG 1.4.1).
+- Whether anything is shown by color alone (WCAG 1.4.1).
 - Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).
 - Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).
 - Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).

@@ -21,6 +21,7 @@ import { mkdirSync, readSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { readScanFile, scanToRead } from "./baseline.js";
 import { type Card, cardFile, cardsOf, CARDS_DIR } from "./cards.js";
+import { readChecklist, withChecklist } from "./checklist.js";
 import { filedEntry, type LedgerEntry, ledgerPath, readLedger, writeLedger } from "./filed-ledger.js";
 import { printable, printableLine } from "./printable.js";
 import { PartialStop, Refusal } from "./refusal.js";
@@ -132,8 +133,10 @@ export function cardsCommand(args: string[], helpHint: string, asker: Asker = TE
 
   const given = positionals[0];
   const path = scanToRead(given, values.site as string | undefined, defaultScansDir(), "cards");
-  const record = readScanFile(path, "the scan");
+  const scanned = readScanFile(path, "the scan");
   const folder = statSync(path).isDirectory() ? path : dirname(path);
+  // The checklist's Fails are cards too: each is a finding of the record as the reports read it (src/checklist.ts).
+  const record = withChecklist(scanned, readChecklist(folder, scanned));
   const cards = cardsOf(record);
   if (cards.length === 0) {
     console.log(printable(`The scan has no open findings, so there is no card to write: ${folder}`));

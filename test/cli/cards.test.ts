@@ -332,12 +332,9 @@ describe("a11y-genie cards --site", () => {
 });
 
 describe("a11y-genie --help", () => {
-  it("lists cards with the commands that work, not with those still coming", () => {
+  it("lists cards with the commands that work", () => {
     const help = spawnSync(process.execPath, [cli, "--help"], { encoding: "utf8" }).stdout;
-    const coming = help.indexOf("Commands (coming");
     expect(help.indexOf("  a11y-genie cards [<scan>")).toBeGreaterThan(0);
     expect(help.indexOf("\n  cards      ")).toBeGreaterThan(0);
-    expect(help.indexOf("\n  cards      ")).toBeLessThan(coming);
-    expect(help.slice(coming)).not.toContain("cards");
   });
 });

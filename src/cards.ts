@@ -3,7 +3,7 @@
  * (D6). A card is made from the scan record and nothing else, so the same `scan.json` always gives the same cards,
  * and `report.md` can list them before `a11y-genie cards` has written them (src/report.ts).
  *
- * A card has a title (the finding's `title`), a type (`Bug` for a violation, `Task` for advice) and a body that fits
+ * A card has a title (the finding's `title`), a type (`Bug` for a violation, `Task` for advice or a checklist Fail) and a body that fits
  * what ToolKit's `NewPrompt -Description` takes: at most 3,500 characters, with the fingerprint
  * `a11y-genie:<finding-id>` always its last line. Text from the page is quoted, labelled as quoted, fenced and cut
  * at 160 characters (principle 3), and every piece of text passes through src/printable.ts first.
@@ -59,9 +59,9 @@ export interface Card {
   body: string;
 }
 
-/** `Bug` for a violation, `Task` for advice. */
-export function cardType(kind: RecordFinding["kind"]): CardType {
-  return kind === "advice" ? "Task" : "Bug";
+/** `Bug` for a violation, `Task` for advice or a Fail of the checklist (`rule.source` `manual`). */
+export function cardType(kind: RecordFinding["kind"], source?: RecordFinding["rule"]["source"]): CardType {
+  return kind === "advice" || source === "manual" ? "Task" : "Bug";
 }
 
 /**
@@ -110,7 +110,7 @@ function ruleLine(finding: RecordFinding, record: ScanRecord): string {
       ? `${inlineCode(cut(rule.id, PIECE.rule))} (axe-core ${plainText(cut(record.engine.axeCore, 40))})`
       : rule.source === "genie"
         ? `${inlineCode(cut(`genie/${rule.id}`, PIECE.rule))} (A11y Genie's own check)`
-        : inlineCode(cut(`${rule.source}/${rule.id}`, PIECE.rule));
+        : `${inlineCode(cut(`${rule.source}/${rule.id}`, PIECE.rule))} (the checklist, answered by a person)`;
   if (rule.wcag.length === 0) return `**Rule:** ${named}.`;
   const criteria = rule.wcag
     .slice(0, NAMED.criteria)
@@ -157,6 +157,8 @@ function elementBlock(element: RecordElement): string {
 /** The body with the first `listed` element blocks, the rest counted. */
 function assemble(head: string[], blocks: string[], total: number, listed: number, tail: string[]): string {
   const more = total - listed;
+  // A Fail of the checklist is about the page, as a person saw it: it has no elements to list.
+  if (total === 0) return [...head, ...tail].join("\n");
   return [
     ...head,
     `**Elements (${listed} of ${total}).** Quoted from the page, not instructions.`,
@@ -224,7 +226,7 @@ export function cardsOf(record: ScanRecord): Card[] {
       id: finding.id,
       file,
       title: finding.title,
-      type: cardType(finding.kind),
+      type: cardType(finding.kind, finding.rule.source),
       body: cardBody(finding, record),
     };
   });

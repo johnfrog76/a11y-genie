@@ -63,6 +63,9 @@ Run all five before you ask for a review. CI runs the same five in that order, o
 - `src/ignore-command.ts` is `a11y-genie ignore`, a person's decision that refuses with no terminal;
   `src/ignored-ledger.ts` reads and writes the site's `ignored.json`, and `src/ignores.ts` moves ignored findings to
   the record's `ignored` in `scan` and `check`.
+- `src/checklist-command.ts` is `a11y-genie checklist`, the guided checklist, which asks a person at a terminal or
+  takes `--answers`; `src/checklist-items.ts` holds its 11 items, and `src/checklist.ts` reads and writes
+  `checklist.json` (`schema/checklist-1.json`) and makes each Fail a `manual` finding for the reports and cards.
 - `src/rules-command.ts` is `a11y-genie rules`; `src/genie-rules.ts` is the registry of the product's own
   `genie/*` rules, which each check registers itself in.
 - `toolkit/handoff.ps1` is the package's one PowerShell file, and `src/toolkit-probe.ts` runs it to look for ToolKit

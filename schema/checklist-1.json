@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/johnfrog76/a11y-genie/schema/checklist-1.json",
+  "title": "A11y Genie checklist.json, version 1",
+  "description": "The guided checklist's answers, beside a scan's scan.json: what `a11y-genie checklist` writes, and what `--answers` takes. `scan` and each answer's `date` may be left out of an --answers file. A Fail needs a note.",
+  "type": "object",
+  "required": ["kind", "version", "answers"],
+  "properties": {
+    "kind": { "const": "a11y-genie-checklist" },
+    "version": { "type": "integer", "minimum": 1 },
+    "scan": { "type": "string", "minLength": 1 },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["page", "item", "answer"],
+        "properties": {
+          "page": { "type": "string", "minLength": 1 },
+          "item": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "answer": { "enum": ["pass", "fail", "not-applicable", "skip"] },
+          "note": { "type": "string" },
+          "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        }
+      }
+    }
+  }
+}
