@@ -309,3 +309,13 @@ describe("the record", () => {
     expect(readGoldenRecord("clean").exit).toBe(0);
   });
 });
+
+describe("each finding's id in report.md (#266)", () => {
+  it.each(GOLDEN_PAGES)("%s: every open finding gives the id `ignore` takes", (name) => {
+    const record = readGoldenRecord(name);
+    const report = renderReport(record);
+    for (const finding of record.findings.filter((f) => f.status !== "fixed")) {
+      expect(report).toContain(`- Finding id: \`${finding.id}\``);
+    }
+  });
+});

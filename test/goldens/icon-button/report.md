@@ -19,6 +19,7 @@ Scanned `http://127.0.0.1:0000/icon-button.html` with axe-core 0.0.0 in chrome 0
 - What's wrong: A button has no name, so a screen reader announces it only as "button" and its user cannot tell what it does.
 - WCAG: 4.1.2 Name, Role, Value: every control must have a name and say what kind of control it is
 - Page: `icon-button.html`
+- Finding id: `axe/button-name@icon-button.html`
 - Kind: violation
 - Fix: Give it a name: visible text inside the button, or an aria-label that says what it does, such as aria-label="Search".
 - Elements: 1
@@ -52,7 +53,7 @@ Scanned `http://127.0.0.1:0000/icon-button.html` with axe-core 0.0.0 in chrome 0
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Buttons must have discernible text on icon-button.html (`cards/axe-button-name-icon-button.html-64db6047.md`)
+1. Bug: Button with no name on icon-button.html (`cards/axe-button-name-icon-button.html-64db6047.md`)
 
 ## What this scan cannot see
 

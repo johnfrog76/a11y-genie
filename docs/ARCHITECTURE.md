@@ -1169,8 +1169,9 @@ fallback.
 finding is one rule on one page with every element it hit (D6), so one card is "fix contrast on the settings page",
 however many grey labels and states it covers. A card is made from the record and nothing else: no browser, no
 network, and the same `scan.json` always gives the same cards. A card's file is its title as a heading (the
-finding's `title`), its type (`Bug` for a violation, `Task` for advice), and its body, the text a later ToolKit
-hand-off gives as the card's description:
+reports' short title from `src/plain.ts`, then `on <page>`, as `cardTitle` makes it; axe-core's `help` for a rule
+with no words of A11y Genie's own), its type (`Bug` for a violation, `Task` for advice or a checklist Fail), and its
+body, the text a later ToolKit hand-off gives as the card's description:
 
 - the rule, with the axe-core version (or *A11y Genie's own check*) and each WCAG criterion in plain words
   (`src/plain.ts`; an advice finding gives them as context, since advice is never a failure); the impact; the page,

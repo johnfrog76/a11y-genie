@@ -19,6 +19,7 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: An image has no text alternative, so a person who cannot see it hears nothing about it from a screen reader, or only its file name.
 - WCAG: 1.1.1 Non-text Content: images and other non-text content need a text alternative
 - Page: `impact-mix.html`
+- Finding id: `axe/image-alt@impact-mix.html`
 - Kind: violation
 - Fix: Add an alt attribute that says what the image shows or what it is for. If it is only decoration, use alt="" so that screen readers skip it.
 - Elements: 1
@@ -50,6 +51,7 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.
 - WCAG: 1.4.3 Contrast (Minimum): text must stand out from its background
 - Page: `impact-mix.html`
+- Finding id: `axe/color-contrast@impact-mix.html`
 - Kind: violation
 - Fix: Darken the text or lighten its background, or the other way round, until the contrast ratio is at least 4.5 to 1, or 3 to 1 for large text.
 - Elements: 1
@@ -78,6 +80,7 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 - Rule: `axe/heading-order` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/heading-order?application=playwright>)
 - What's wrong: A heading skips a level, such as an h2 followed by an h4, so a person who reads the page's outline through its headings finds a gap in the outline.
 - Page: `impact-mix.html`
+- Finding id: `axe/heading-order@impact-mix.html`
 - Kind: violation
 - Fix: Go down one level at a time: under an h2 comes an h3. To change how a heading looks, use CSS, not another level.
 - Elements: 1
@@ -104,6 +107,7 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 - Rule: `axe/empty-heading` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/empty-heading?application=playwright>)
 - What's wrong: A heading has no text. A screen reader still announces it as a heading, so a person moving through the page by its headings lands on an empty one.
 - Page: `impact-mix.html`
+- Finding id: `axe/empty-heading@impact-mix.html`
 - Kind: violation
 - Fix: Give the heading text that names the section after it, or, if it is there only for its look, make it something other than a heading.
 - Elements: 1
@@ -132,10 +136,10 @@ Scanned `http://127.0.0.1:0000/impact-mix.html` with axe-core 0.0.0 in chrome 0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Images must have alternative text on impact-mix.html (`cards/axe-image-alt-impact-mix.html-6f5fac57.md`)
-2. Bug: Elements must meet minimum color contrast ratio thresholds on impact-mix.html (`cards/axe-color-contrast-impact-mix.html-6aa9b7cc.md`)
-3. Bug: Heading levels should only increase by one on impact-mix.html (`cards/axe-heading-order-impact-mix.html-f510472c.md`)
-4. Bug: Headings should not be empty on impact-mix.html (`cards/axe-empty-heading-impact-mix.html-946316d3.md`)
+1. Bug: Image with no text alternative on impact-mix.html (`cards/axe-image-alt-impact-mix.html-6f5fac57.md`)
+2. Bug: Text too faint to read on impact-mix.html (`cards/axe-color-contrast-impact-mix.html-6aa9b7cc.md`)
+3. Bug: Heading that skips a level on impact-mix.html (`cards/axe-heading-order-impact-mix.html-f510472c.md`)
+4. Bug: Empty heading on impact-mix.html (`cards/axe-empty-heading-impact-mix.html-946316d3.md`)
 
 ## What this scan cannot see
 

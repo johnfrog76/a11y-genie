@@ -1,8 +1,8 @@
-# Elements must meet minimum color contrast ratio thresholds on contrast.html
+# Text too faint to read on contrast.html
 
 **Type:** Bug
 
-**Rule:** `color-contrast` (axe-core 0.0.0), WCAG 1.4.3 Contrast (Minimum): text must stand out from its background.
+**Rule:** `axe/color-contrast` (axe-core 0.0.0), WCAG 1.4.3 Contrast (Minimum): text must stand out from its background.
 **Impact:** serious. **Page:** contrast.html (`/contrast.html`), in default.
 
 Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.

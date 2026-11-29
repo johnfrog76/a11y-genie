@@ -76,8 +76,8 @@ Flags:
                      no-landmarks finding, need best-practice: a list without it runs none of them
   --fail-on <impact> the lowest impact that makes the exit 1: critical, serious, moderate or minor (the
                      default, so any violation does). Findings below it are still listed, and the exit is 0.
-                     Advice and "needs a person to look" items never change the exit, and a page that
-                     could not be scanned always exits 1
+                     Advice and needs review items never change the exit, and a page that could not be
+                     scanned always exits 1
   --same-origin      abort every request to an origin other than the page's own, and say so in the report
                      (some of the page's content may then be missing)
   --offline          only a page on this machine (127.0.0.1, ::1, localhost) can be scanned; every request
@@ -127,14 +127,15 @@ Commands:
 
   cards      write one card per finding into the scan folder, worst first, as cards/<name>.md, a name
              made from the finding's id. A finding is one rule on one page, with every element it hit. Each
-             card has a title, a type (Bug for a violation, Task for advice), the rule, the fix and the
-             elements, quoted from the page, in a body of at most 3,500 characters that ends with the line
-             a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it, the latest scan
-             of the site --site names, or of the only site in the scans folder. Then it looks for ToolKit,
-             by asking PowerShell, and its last line says what it found. With --toolkit, it files each card
-             in ToolKit too, and filed.json, beside the scan folders, remembers each one. It needs no
-             browser and no network. Exit 0. Exit 2: a refusal, and nothing is written or filed. Exit 4:
-             ToolKit refused a card after others were filed.
+             card has a title, a type (Bug for a violation, Task for advice or a checklist Fail), the rule,
+             the fix and the elements, quoted from the page, in a body of at most 3,500 characters that ends
+             with the line a11y-genie:<finding-id>. <scan> is a scan folder, or its scan.json; without it,
+             the latest scan of the site --site names, or of the only site in the scans folder. Then it
+             looks for ToolKit, by asking PowerShell, and its last line says what it found. With --toolkit,
+             it files each card in ToolKit too, and filed.json, beside the scan folders, remembers each one.
+             It needs no browser and no network. Exit 0. Exit 2: a refusal, and nothing is written or
+             filed. Exit 3: something unexpected, such as ToolKit failing; the cards filed before it stay
+             recorded in filed.json. Exit 4: ToolKit refused a card after others were filed.
 
   report     write report.md and report.html again, in the scan folder, from its scan.json, with this
              version of A11y Genie: no browser, no network, nothing scanned. <scan> and --site are as for

@@ -1,8 +1,8 @@
-# Document should have one main landmark on no-landmarks.html
+# No main landmark on no-landmarks.html
 
 **Type:** Bug
 
-**Rule:** `landmark-one-main` (axe-core 0.0.0).
+**Rule:** `axe/landmark-one-main` (axe-core 0.0.0).
 **Impact:** moderate. **Page:** no-landmarks.html (`/no-landmarks.html`), in default.
 
 The page has no main landmark, so a screen-reader user cannot jump straight to its main content.
