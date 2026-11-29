@@ -38,6 +38,12 @@ A fixed name would let two projects, or two loops, on one machine overwrite each
 mktemp -d "${TMPDIR:-/tmp}/a11y-loop.XXXXXX"
 ```
 
+In PowerShell, where there is no `mktemp`:
+
+```powershell
+(New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("a11y-loop." + [guid]::NewGuid().ToString('N').Substring(0,8)))).FullName
+```
+
 It prints the folder's path, such as `/tmp/a11y-loop.Ab12Cd`. Below, `<loop>` stands for it. Then:
 
 ```sh
