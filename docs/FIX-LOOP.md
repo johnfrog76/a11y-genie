@@ -32,11 +32,11 @@ a finding aside is your decision, with a reason.
 | Stop | What it means |
 | --- | --- |
 | Clean | The rescan found no violation at or above `--fail-on`. This says only that these rules, on these pages and states, found none. |
-| Budget spent | 6 rounds, or the number you gave, are done and findings remain. |
+| Budget spent | 6 rounds, or the number you gave when you started it, are done and findings remain. |
 | Stuck | One finding was still open after 2 rounds of work on it. The agent reverts its change for it and goes on. |
 | Regression | A rescan shows a new finding, so a change broke something. The agent reverts it, and stops if it stays. |
 | Blocked | A page or state was not scanned, or a finding could not be checked. It stops at once: a person has to fix it. |
-| Refused | A refusal or an unexpected error (exit 2 or 3). It prints the lines it was given and stops. |
+| Refused | A refusal or an unexpected error (exit 2 or 3, or 4 from a command that can give it). It prints the lines it was given and stops. |
 
 Ctrl-C stops it too.
 

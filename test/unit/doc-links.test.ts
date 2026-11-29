@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CHECKLIST_ITEMS } from "../../src/checklist-items.js";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const DOCS = join(ROOT, "docs");
@@ -37,6 +38,17 @@ describe("the docs' links", () => {
         (target) => !existsSync(resolve(from, target)),
       );
       expect(broken).toEqual([]);
+    },
+  );
+});
+
+describe("docs/JSON.md's checklist items", () => {
+  const json = readFileSync(join(DOCS, "JSON.md"), "utf8");
+
+  it.each(CHECKLIST_ITEMS.map((item) => [item.id, item] as const))(
+    "lists %s with its question",
+    (id, item) => {
+      expect(json).toContain(`| \`${id}\` | ${item.question} | ${item.wcag.join(", ")} |`);
     },
   );
 });

@@ -1,7 +1,7 @@
 # Filing cards in ToolKit
 
-`a11y-genie cards` writes one card per finding. If you use ToolKit, it can also file those cards there, so
-each finding becomes a card in your own board. This page says what that does and what it never does.
+This page is for people who already use ToolKit, a card system run from PowerShell, in which cards are kept in
+Spaces. `a11y-genie cards` writes one card per finding. It can also file those cards in a ToolKit Space. This page says what that does and what it never does.
 [ARCHITECTURE.md](ARCHITECTURE.md) says how it works inside: *Looking for ToolKit* and *Filing in ToolKit*.
 
 You need PowerShell (`pwsh`, or `powershell` on Windows) and ToolKit installed on the same machine. Nothing here
@@ -43,7 +43,8 @@ Only `y` or `yes` files anything. These flags go with `--toolkit`, and are refus
 | `--toolkit-prefix <p>` | ToolKit's command prefix, letters and digits only. The default is `tk`. |
 | `--toolkit-space <s>` | The Space to file in. ToolKit must declare it. The default is the Space ToolKit files in. |
 
-`--toolkit` and `--offline` do not go together: filing needs PowerShell, and `--offline` starts none.
+`--toolkit` and `--offline` do not go together: filing needs PowerShell, and `--offline` starts none. When
+ToolKit is not found, `--toolkit` refuses, says why, and files nothing.
 
 ## The ledger: `filed.json`
 
@@ -73,7 +74,7 @@ aside to start a new one.
 - **4**: ToolKit refused a card after one or more were filed. Those stay filed. Run the same command again to
   file the rest.
 
-With no terminal and no `--yes`, `--toolkit` refuses, so a script learns to pass `--yes`.
+With no terminal and no `--yes`, `--toolkit` refuses. A script that should file has to pass `--yes`.
 
 ## On Windows
 

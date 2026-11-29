@@ -130,7 +130,6 @@ that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` a
 
 These are planned and not built yet. Each one comes off this list in the same change that builds it.
 
-- **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
 - **npm.** A11y Genie is not on npm yet, so `npx a11y-genie` does not work. Until it is, build it from a clone

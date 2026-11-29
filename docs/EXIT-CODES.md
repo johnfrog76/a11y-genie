@@ -68,7 +68,7 @@ after the first card was written is not a refusal: it is exit 3.
   The cards filed before it stay filed and on `filed.json`; the same command run again files the rest. Its two
   lines are a refusal's, `Error:` and `Hint:`.
 - When ToolKit refuses the first card, nothing was filed, and the exit is 2, though the card files were written:
-  the design's "something was written" is read as "something was filed".
+  for filing, "something was written" means "something was filed".
 - When ToolKit fails (anything but a stated refusal: it exits 1, its shell times out or cannot start), the exit is 3,
   and the cards filed before it stay on `filed.json`.
 

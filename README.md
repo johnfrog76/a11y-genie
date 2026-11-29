@@ -33,9 +33,11 @@ Every report says what a scan cannot see.
 A11y Genie is in early development. Today:
 
 - `scan <url>` scans a page, or the pages and states in a config file, with axe-core and A11y Genie's own
-  checks in the installed Chrome, and writes `scan.json` and `report.md`, worst first, in plain words.
+  checks in the installed Chrome, and writes `scan.json`, `report.md` and `report.html`, worst first, in plain words.
   [docs/JSON.md](docs/JSON.md) says what they hold, and [docs/CONFIG.md](docs/CONFIG.md) the config file.
 - `check --baseline <scan> <url>` rescans and says what is new, still open and fixed since that scan.
+- `cards`, `report`, `ignore` and `checklist` work on a scan once it is written, and `narrate` says a flow
+  as a screen reader would: [docs/CLI.md](docs/CLI.md) has each one.
 - `rules` lists every rule a scan runs.
 - `prompt` prints the prompt file for a coding agent,
   [agentic/fix-loop.prompt.md](agentic/fix-loop.prompt.md): scan, fix, rescan with `check --baseline`, and when to stop.
@@ -71,21 +73,21 @@ a11y-genie scan http://localhost:5173/
 ```
 
 It prints what it found, worst first, and the last line names the folder it wrote: `scan.json` and
-`report.md`. The exit is 1 when it found a problem or could not scan the page, and 0 when it found none.
+`report.md`. The exit is 1 when it found a violation or could not scan the page, and 0 when it found none.
 Finding none does not mean there are none: the report says what a scan cannot see.
 [docs/EXIT-CODES.md](docs/EXIT-CODES.md) lists every exit code.
 
 Fix something, then rescan against that first scan. It says what is fixed, what is new and what is still open:
 
 ```sh
-a11y-genie check --baseline <the folder it wrote>/scan.json http://localhost:5173/
+a11y-genie check --baseline "<the folder it wrote>" http://localhost:5173/
 ```
 
 To hand the findings to whoever fixes them, write one card per finding into the scan folder, as Markdown files in
 `cards/`, worst first. With no folder named, it reads the latest scan, when the scans folder holds one site:
 
 ```sh
-a11y-genie cards <the folder it wrote>
+a11y-genie cards "<the folder it wrote>"
 ```
 
 `a11y-genie --help` lists every command and flag. [docs/QUICKSTART.md](docs/QUICKSTART.md) carries this further:
