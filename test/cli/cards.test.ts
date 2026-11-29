@@ -233,11 +233,17 @@ describe("a11y-genie cards, with no <scan>", () => {
     expect(existsSync(join(other, "cards"))).toBe(false);
   });
 
-  it("reads a site's folder of the old name, from before issue #162, only when no folder of the new name holds a scan", () => {
+  it("reads a site's folder of the old name, from before issue #162, only when no folder of the new name is of that site", () => {
     const root = fresh();
     // The same site scanned before and after the folder's name changed is one site, and the new folder is read.
-    scanFolder("contrast", root, "127.0.0.1-4173", "2026-11-19T20-14-09Z");
-    const latest = scanFolder("states", root, "http_127.0.0.1-4173", "2026-11-19T20-14-03Z");
+    scanFolder("contrast", root, "127.0.0.1-4173", "2026-11-19T20-14-09Z", "http://127.0.0.1:4173");
+    const latest = scanFolder(
+      "states",
+      root,
+      "http_127.0.0.1-4173",
+      "2026-11-19T20-14-03Z",
+      "http://127.0.0.1:4173",
+    );
     expect(run([], root).status).toBe(0);
     expect(existsSync(join(latest, "cards"))).toBe(true);
     // With only the old name, its scan is read.
@@ -245,6 +251,46 @@ describe("a11y-genie cards, with no <scan>", () => {
     const old = scanFolder("contrast", oldRoot, "127.0.0.1-4173");
     expect(run([], oldRoot).status).toBe(0);
     expect(existsSync(join(old, "cards"))).toBe(true);
+  });
+
+  // #272: an old-name folder of another site is a site of its own, so the default refuses as it says it does.
+  it("counts an old-name folder of another site as a site, and refuses", () => {
+    const root = fresh();
+    const old = scanFolder(
+      "contrast",
+      root,
+      "127.0.0.1-4199",
+      "2026-11-19T20-14-09Z",
+      "http://127.0.0.1:4199",
+    );
+    const current = scanFolder(
+      "states",
+      root,
+      "http_127.0.0.1-5173",
+      "2026-11-19T20-14-03Z",
+      "http://127.0.0.1:5173",
+    );
+    const r = run([], root);
+    expectRefusal(
+      r,
+      /^Error: the scans folder holds scans of 2 sites, so cards cannot tell which one to read\.$/,
+    );
+    expect(r.stderr).toContain("The sites: http://127.0.0.1:4199, http://127.0.0.1:5173.");
+    expect(existsSync(join(old, "cards"))).toBe(false);
+    expect(existsSync(join(current, "cards"))).toBe(false);
+  });
+
+  // #272: the same site is told by the new folder's scan.json; one that cannot be read drops no old folder on a guess.
+  it("keeps every old-name folder counted when the new folder's scan.json cannot be read", () => {
+    const root = fresh();
+    scanFolder("contrast", root, "127.0.0.1-4173", "2026-11-19T20-14-09Z", "http://127.0.0.1:4173");
+    const current = join(root, "http_127.0.0.1-4173", "2026-11-19T20-14-03Z");
+    mkdirSync(current, { recursive: true });
+    writeFileSync(join(current, "scan.json"), "not JSON");
+    expectRefusal(
+      run([], root),
+      /^Error: the scans folder holds scans of 2 sites, so cards cannot tell which one to read\.$/,
+    );
   });
 
   it(`names ${SITES_NAMED} sites in the hint, then counts the rest`, () => {

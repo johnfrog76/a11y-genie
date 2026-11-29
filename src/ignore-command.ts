@@ -109,6 +109,13 @@ export function ignoreCommand(args: string[], helpHint: string, person: Person =
 
   const found = record.findings.some((finding) => finding.id === id && finding.status !== "fixed");
   if (!found && !record.ignored.some((item) => item.id === id) && !entries.some((entry) => entry.id === id)) {
+    // A checklist Fail is a person's answer, in checklist.json, never in scan.json: it changes by answering again (#285).
+    if (id.startsWith("manual/")) {
+      throw new Refusal(
+        `${shown(id)} is a checklist answer: run checklist again to change it.`,
+        `a11y-genie checklist "${shown(folder, 200)}" offers each earlier answer back.`,
+      );
+    }
     const first = record.findings.find((finding) => finding.status !== "fixed")?.id;
     throw new Refusal(
       `the scan has no finding ${shown(id)}: ${shown(folder, 200)}`,

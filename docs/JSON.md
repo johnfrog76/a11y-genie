@@ -383,8 +383,8 @@ found, and each page not scanned with its reason); the findings worst first, eac
 `src/plain.ts` (axe-core's `help` for a rule it has no words for), with its rule, a *What's wrong* line
 with its `plain` where that differs from the title, its WCAG criteria each named in plain words (such as `1.4.3 Contrast (Minimum): text must stand out
 from its background`, from `src/plain.ts`, or the number alone for a criterion it has no words for; an advice
-finding gives them as context, since advice is never a WCAG failure), page, its *Finding id* (the id `ignore`
-takes), fix and elements (with how many are
+finding gives them as context, since advice is never a WCAG failure), page, its *Finding id* (for a finding from a scan, the
+id `ignore` takes), fix and elements (with how many are
 not listed, when some were cut; a contrast element also has a `Colours:` line naming the pair, such as
 `#9a9a9a on #ffffff, 2.81, needs 4.5`, from the record's numbers; and each element says what axe-core or the
 check said about it, where that was not already said above it; once compared, its `Status:`, each element marked
@@ -492,7 +492,7 @@ The findings a person set aside with `a11y-genie ignore`, in the site's folder b
 | `id` | The finding's id, the key: the finding is ignored whatever its elements become. |
 | `reason` | Why, in the person's words: one line, at most 500 characters. |
 | `date` | The day it was set, `YYYY-MM-DD`, in UTC. No expiry; every report shows how long ago. |
-| `scan` | The scan folder it was set against. |
+| `scan` | The scan folder it was set against. This is the folder's name (`2026-11-19T20-14-03Z`), not `startedAt`; checklist.json's `scan` is `startedAt`. |
 
 `scan` and `check` read it before they scan; a file of another `kind` or `version`, over 5 MB, or with a field that
 does not read, is a refusal, and it is never overwritten.
@@ -517,7 +517,7 @@ The cards `cards --toolkit` filed in ToolKit, in the site's folder beside its sc
 | `id` | The finding's id. With `space`, the key: a finding on the ledger for that Space is not filed again without `--refile`. |
 | `card` | ToolKit's card, `<Type> <id>`, read from its success line; `unknown` when the line did not say (gap G2). |
 | `space` | The Space it was filed in. |
-| `scan` | The scan folder's name, its start time. |
+| `scan` | The scan folder's name, its start time. This is the folder's name (`2026-11-19T20-14-03Z`), not `startedAt`; checklist.json's `scan` is `startedAt`. |
 | `date` | The day it was filed, `YYYY-MM-DD`, in UTC. |
 
 `--refile` adds a new entry and keeps the old one. A file of another `kind` or `version`, over 5 MB, or with a field
@@ -627,7 +627,7 @@ its `--answers` takes. Its JSON Schema is `schema/checklist-1.json`, in the pack
 | Field | What it holds |
 | --- | --- |
 | `kind`, `version` | `a11y-genie-checklist` and `1` |
-| `scan` | The `startedAt` of the scan the answers are about. A `checklist.json` whose `scan` is another scan's is refused. May be left out of an `--answers` file |
+| `scan` | The `startedAt` of the scan the answers are about. This is the scan's `startedAt` (`2026-11-19T20:14:03Z`), not the folder's name. A `checklist.json` whose `scan` is another scan's is refused. May be left out of an `--answers` file |
 | `answers[].page` | A page's `key`, as `scan.json` names it: one with a state that was scanned |
 | `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `color-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (the questions are below) |
 | `answers[].answer` | `pass`, `fail`, `not-applicable` or `skip`. An item with no answer has not been asked yet |
