@@ -83,7 +83,9 @@ function fieldPaths(): string[] {
         (s) =>
           /^[a-z][A-Za-z0-9]*(\[\])?(\.[a-z][A-Za-z0-9]*(\[\])?)*$/.test(s) &&
           (s.includes(".") || s.includes("[]")) &&
-          !/\.(json|md|ya?ml|ts|js)$/.test(s),
+          !/\.(json|md|ya?ml|ts|js)$/.test(s) &&
+          // A file such as `report.html`; a field such as `findings[].elements[].html` stays.
+          !/^[a-z]+\.html$/.test(s),
       ),
     ),
   ];
