@@ -271,6 +271,48 @@ describe("a11y-genie checklist, asking", () => {
     expect(lines[0]).toBe("Checklist answers: 0 Pass, 1 Fail, 0 Not applicable, 21 Skip, 0 not asked yet.");
   });
 
+  it("with --answers, replaces every answer already saved and says how many, as its last line", async () => {
+    const record = twoPages();
+    const answers = join(scanFolder(record), "answers.json");
+    writeFileSync(
+      answers,
+      JSON.stringify(file([{ page: "everything.html", item: "motion", answer: "skip" }])),
+    );
+    const lastLine = async (folder: string): Promise<string> => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      await checklistCommand([folder, "--answers", answers], "hint", { ...person([]), present: false });
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      log.mockRestore();
+      return lines.at(-1) ?? "";
+    };
+
+    // Two answers given earlier, one on a page the file does not name: both are gone.
+    const folder = scanFolder(record);
+    const earlier: Checklist = {
+      scan: record.startedAt,
+      answers: [
+        { page: "everything.html", item: "focus-order", answer: "pass", date: "2026-11-01" },
+        { page: "two.html", item: "motion", answer: "fail", note: "It never stops.", date: "2026-11-01" },
+      ],
+    };
+    writeFileSync(join(folder, "checklist.json"), checklistJson(earlier));
+    expect(await lastLine(folder)).toBe(
+      "The file's answers replaced 2 earlier answers saved in checklist.json.",
+    );
+    const saved = JSON.parse(readFileSync(join(folder, "checklist.json"), "utf8")) as Checklist;
+    expect(saved.answers.map((a) => [a.page, a.item])).toEqual([["everything.html", "motion"]]);
+
+    // A saved file that does not read is replaced, and said so.
+    const broken = scanFolder(record);
+    writeFileSync(join(broken, "checklist.json"), "{");
+    expect(await lastLine(broken)).toBe(
+      "The file's answers replaced a checklist.json that could not be read.",
+    );
+
+    // Nothing saved before: nothing replaced, and no line about it.
+    expect(await lastLine(scanFolder(record))).toMatch(/^Wrote checklist\.json/);
+  });
+
   it("writes nothing in a folder with a checklist.json it cannot read", async () => {
     const folder = scanFolder(readGoldenRecord("everything"));
     writeFileSync(join(folder, "checklist.json"), "{");
