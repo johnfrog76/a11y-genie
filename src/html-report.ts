@@ -50,6 +50,7 @@ import {
   type RecordFinding,
   type RecordPage,
   type ScanRecord,
+  wasRedirected,
 } from "./scan-record.js";
 
 /** `'sha256-<base64>'`: a CSP source that allows exactly this inline style or script text. */
@@ -342,7 +343,7 @@ function scannedLines(record: ScanRecord): Html {
 function redirectParagraph(page: RecordPage): Html {
   const requested = page.requestedUrl ?? page.url;
   const redirects = page.redirects ?? 0;
-  if (requested === page.url && redirects === 0) return NOTHING;
+  if (!wasRedirected(page)) return NOTHING;
   const other = sameOrigin(requested, page.url) === false;
   return markup`<p>Asked for ${code(requested)}; after ${plural(redirects, "redirect", "redirects")} it ended on ${code(page.url)}${other ? ", which is another origin than the one asked for" : ""}.</p>`;
 }

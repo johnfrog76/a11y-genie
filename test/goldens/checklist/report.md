@@ -23,6 +23,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: An image has no text alternative, so a person who cannot see it hears nothing about it from a screen reader, or only its file name.
 - WCAG: 1.1.1 Non-text Content: images and other non-text content need a text alternative
 - Page: `everything.html`
+- Finding id: `axe/image-alt@everything.html`
 - Kind: violation
 - Fix: Add an alt attribute that says what the image shows or what it is for. If it is only decoration, use alt="" so that screen readers skip it.
 - Elements: 1
@@ -54,6 +55,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: Something reacts to a click but is not a button or a link, so a keyboard cannot reach it and a screen reader does not say it can be pressed.
 - WCAG: 2.1.1 Keyboard: everything must work from a keyboard; 4.1.2 Name, Role, Value: every control must have a name and say what kind of control it is
 - Page: `everything.html`
+- Finding id: `genie/click-on-non-control@everything.html`
 - Kind: violation
 - Fix: Make it a button element with the same handler and the same text, or a link if it goes to another page.
 - Elements: 1
@@ -81,6 +83,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: Text is too faint against its background for many people to read, people with low vision among them, and anyone looking at a screen in bright light.
 - WCAG: 1.4.3 Contrast (Minimum): text must stand out from its background
 - Page: `everything.html`
+- Finding id: `axe/color-contrast@everything.html`
 - Kind: violation
 - Fix: Darken the text or lighten its background, or the other way round, until the contrast ratio is at least 4.5 to 1, or 3 to 1 for large text.
 - Elements: 1
@@ -110,6 +113,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: When the Tab key moves focus to this element, nothing about it changes on screen, so a person using a keyboard cannot see where they are on the page or what Enter will press.
 - WCAG: 2.4.7 Focus Visible: a keyboard user must be able to see which element has focus
 - Page: `everything.html`
+- Finding id: `genie/focus-visible@everything.html`
 - Kind: violation
 - Fix: Give it a focus style that can be seen: do not remove the outline with outline: none unless something takes its place, such as an outline or a box-shadow ring in :focus-visible. If the page shows focus somewhere else, such as a highlight on another element, check it by hand.
 - Elements: 1
@@ -136,6 +140,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - Rule: `axe/heading-order` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/heading-order?application=playwright>)
 - What's wrong: A heading skips a level, such as an h2 followed by an h4, so a person who reads the page's outline through its headings finds a gap in the outline.
 - Page: `everything.html`
+- Finding id: `axe/heading-order@everything.html`
 - Kind: violation
 - Fix: Go down one level at a time: under an h2 comes an h3. To change how a heading looks, use CSS, not another level.
 - Elements: 1
@@ -162,6 +167,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - Rule: `axe/region` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/region?application=playwright>)
 - What's wrong: Some content sits outside every landmark, so a screen-reader user who moves through the page by its landmarks can miss it.
 - Page: `everything.html`
+- Finding id: `axe/region@everything.html`
 - Kind: violation
 - Fix: Put all of the page's content inside landmarks: header, nav, main, aside or footer. Content that belongs to none of the others goes in main.
 - Elements: 1
@@ -189,6 +195,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: Something is shown by color alone, so a person who cannot tell the colors apart misses it. What the person found, answering the checklist on 2026-11-28: The sale price is shown only in red.
 - WCAG: 1.4.1
 - Page: `everything.html`
+- Finding id: `manual/color-alone@everything.html`
 - Kind: violation
 - Fix: Add text, a shape or a pattern beside the color.
 
@@ -197,6 +204,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - Rule: `axe/empty-heading` · [about this rule](<https://dequeuniversity.com/rules/axe/0.0/empty-heading?application=playwright>)
 - What's wrong: A heading has no text. A screen reader still announces it as a heading, so a person moving through the page by its headings lands on an empty one.
 - Page: `everything.html`
+- Finding id: `axe/empty-heading@everything.html`
 - Kind: violation
 - Fix: Give the heading text that names the section after it, or, if it is there only for its look, make it something other than a heading.
 - Elements: 1
@@ -227,6 +235,7 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
 - What's wrong: The page has no skip link. Its landmarks or headings let a screen-reader user jump past the navigation, but someone using only a keyboard still has to tab through it.
 - WCAG, as context only (advice, not a failure): 2.4.1 Bypass Blocks: there must be a way past content repeated on every page
 - Page: `everything.html`
+- Finding id: `genie/skip-link@everything.html`
 - Kind: advice
 - Fix: Make the first thing on the page a link to the main content, such as href="#main" with id="main" on the main element, shown when it gets focus.
 - Elements: 1
@@ -296,7 +305,7 @@ A person's answers to the questions automated rules cannot answer, given with `a
 - Is the focus indicator easy to see against every background it lands on? Not asked yet.
 - Does every image's alternative text say what the image is for? Not asked yet.
 - Do headings and labels describe what follows them? Not asked yet.
-- Is anything shown by color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
+- Is everything shown by more than color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
 - Zoom to 200%: is everything still readable and usable? Not asked yet.
 - At 320 px wide, does the page work without scrolling sideways? Not asked yet.
 - Do error messages say which field and how to fix it? Not asked yet.

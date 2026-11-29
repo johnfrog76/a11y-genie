@@ -59,8 +59,9 @@ command below that takes a scan. A scan written with `--out` has to be named. If
 
 ## Set a finding aside
 
-For a finding you have decided not to fix now, give its id and a reason. The id is `<rule>@<page>`: the
-*Finding id* under *Technical details* in `report.html`, the `id` in `scan.json`, and the last line of its card.
+For a finding you have decided not to fix now, give its id and a reason. The id is `<rule>@<page>`: each
+finding's *Finding id* in `report.md`, and under *Technical details* in `report.html`, the `id` in `scan.json`,
+and the last line of its card.
 
 ```sh
 a11y-genie ignore "axe/color-contrast@home" --reason "the vendor widget is replaced in March"

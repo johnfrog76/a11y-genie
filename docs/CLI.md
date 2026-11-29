@@ -53,8 +53,10 @@ It takes one address, which must start with `http://` or `https://`. To scan a b
 `--config` cannot be used together.
 
 It prints how many problems it found, by impact, then each one, worst first: its impact, the report's short title,
-the page and how many elements. It lists 10 at most, then says how many more `report.md` lists. Advice and
-*needs review* items are counted on lines of their own, not listed. Under `--json` these lines go to stderr.
+the page and how many elements. It lists 10 at most, then says how many more, and which file of this run lists
+every one: `report.md`, or `report.html` when `--format` leaves Markdown out, or `scan.json` when it leaves both
+out. Advice and *needs review* items are counted on lines of their own, not listed. Under `--json` these lines go
+to stderr.
 
 ```text
 Found 3 problems on http://localhost:5173/, worst first: 2 critical, 1 serious, 0 moderate, 0 minor.

@@ -28,14 +28,14 @@ import { DEFAULT_FAIL_ON, parseFailOn, parseTags } from "./rule-flags.js";
 import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
 import { planScan, type ScanPlan } from "./scan-plan.js";
-import { originOf, type RecordFinding, scanJson, type ScanRecord } from "./scan-record.js";
+import { originOf, type RecordFinding, scanJson, type ScanRecord, wasRedirected } from "./scan-record.js";
 import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.js";
 
 const SERVE_HINT =
   "give a full address that starts with http:// or https://. To scan a built site, serve it first, for example: npx serve dist";
 
 const FORMATS = ["md", "json", "html"] as const;
-type Format = (typeof FORMATS)[number];
+export type Format = (typeof FORMATS)[number];
 
 /** What a page tried, in the CLI's one line. Counts only: page text is never printed here. */
 const STOPPED_WORDS = {
@@ -342,13 +342,14 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
             `${count("critical")} critical, ${count("serious")} serious, ` +
             `${count("moderate")} moderate, ${count("minor")} minor.`,
     );
-    if (found > 0 && record.command !== "narrate") lines.push(...findingLines(record, carried));
+    if (found > 0 && record.command !== "narrate")
+      lines.push(...findingLines(record, carried, prepared.formats));
   }
   if (carried.length > 0) {
     lines.push(`${carried.length} ${found > 0 ? "more " : ""}still open, not checked this time.`);
   }
   for (const page of record.pages) {
-    if (page.requestedUrl !== undefined && page.url !== page.requestedUrl) {
+    if (page.requestedUrl !== undefined && wasRedirected(page)) {
       lines.push(`It was redirected from ${page.requestedUrl} to ${page.url}.`);
     }
     const stopped = page.stopped ?? [];
@@ -380,7 +381,11 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
  * can find their way into the report: impact, the report's short title, the page, the element count, and on a
  * `check` ", new" for a finding the baseline did not have. The states are in the reports, not here (#264).
  */
-export function findingLines(record: ScanRecord, carried: readonly RecordFinding[]): string[] {
+export function findingLines(
+  record: ScanRecord,
+  carried: readonly RecordFinding[],
+  formats: ReadonlySet<Format>,
+): string[] {
   const open = record.findings.filter(
     (f) => f.kind === "violation" && f.status !== "fixed" && !carried.includes(f),
   );
@@ -392,8 +397,13 @@ export function findingLines(record: ScanRecord, carried: readonly RecordFinding
     return `  ${(f.impact ?? "").padEnd(width)}  ${title}, on ${f.page} (${n} ${n === 1 ? "element" : "elements"}${isNew})`;
   });
   const more = open.length - TERMINAL_FINDINGS_LISTED;
-  if (more > 0) lines.push(`  and ${more} more: report.md lists every one.`);
+  if (more > 0) lines.push(`  and ${more} more: ${listedIn(formats)} lists every one.`);
   return lines;
+}
+
+/** The file of this run that lists every finding: `report.md` if it was written, else `report.html`, else `scan.json`. */
+export function listedIn(formats: ReadonlySet<Format>): string {
+  return formats.has("md") ? "report.md" : formats.has("html") ? "report.html" : "scan.json";
 }
 
 /** Prints `lines` for a person, each stripped, then `scan.json` on stdout under `--json`, and sets the exit. */
