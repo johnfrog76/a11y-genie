@@ -31,20 +31,35 @@ comparing them would mean nothing.
 
 ## The first run: a baseline
 
+First make a folder of this loop's own, outside the project, and write down its path: every round uses it.
+A fixed name would let two projects, or two loops, on one machine overwrite each other's baseline.
+
 ```sh
-a11y-genie scan http://localhost:5173 --json > "${TMPDIR:-/tmp}/a11y-baseline.json"
-a11y-genie scan http://localhost:5173 --states "menu-open: click button 'Menu'; wait menu" --json > "${TMPDIR:-/tmp}/a11y-baseline.json"
-a11y-genie scan --config a11y-genie.yaml --json > "${TMPDIR:-/tmp}/a11y-baseline.json"
+mktemp -d "${TMPDIR:-/tmp}/a11y-loop.XXXXXX"
+```
+
+In PowerShell, where there is no `mktemp`:
+
+```powershell
+(New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("a11y-loop." + [guid]::NewGuid().ToString('N').Substring(0,8)))).FullName
+```
+
+It prints the folder's path, such as `/tmp/a11y-loop.Ab12Cd`. Below, `<loop>` stands for it. Then:
+
+```sh
+a11y-genie scan http://localhost:5173 --json > "<loop>/baseline.json"
+a11y-genie scan http://localhost:5173 --states "menu-open: click button 'Menu'; wait menu" --json > "<loop>/baseline.json"
+a11y-genie scan --config a11y-genie.yaml --json > "<loop>/baseline.json"
 ```
 
 `--json` prints `scan.json` on stdout and sends everything meant for a person to stderr. Keep the saved file
 outside the project's source, so it never ends up in a commit, and never edit it: it is the record every
-rescan is compared with. The same record, and `report.md` beside it, are also written to the scan folder
+rescan is compared with. The same record, and `report.md` and `report.html` beside it, are also written to the scan folder
 that the `Wrote` line on stderr names.
 
 Then read it, in this order:
 
-1. **The exit code.** 0, 1, 2, 3 or 130 (below).
+1. **The exit code.** 0, 1, 2, 3, 129, 130 or 143 (below).
 2. **What was not scanned**: `summary.notScanned` and every `pages[].notScanned`. Exit 1 alone does not
    tell findings from a page that could not be scanned, so look here first. Anything here is a **Blocked**
    stop, before any round.
@@ -99,7 +114,9 @@ open ones come first and the fixed ones after them.
 | 2 | A refusal: one `Error:` line and one `Hint:` line on stderr, nothing scanned or written | The same, including a baseline that cannot be compared |
 | 3 | Something unexpected, with an `Error:` and a `Hint:` line | The same |
 | 4 | A refusal after something was written. Only a later command can reach it; `scan` and `check` never exit 4 | |
+| 129 | The terminal was closed | The same |
 | 130 | Ctrl-C: the person stopped it | The same |
+| 143 | A plain `kill` (`SIGTERM`) | The same |
 
 So a `check` can exit 0 with findings still open. Exit 0 is not the end of the loop: Clean is.
 
@@ -116,7 +133,7 @@ A round is: work some findings, then rescan once. Rounds are counted by rescans.
 4. **Rescan** with the baseline and the same arguments as the first run:
 
    ```sh
-   a11y-genie check --baseline "${TMPDIR:-/tmp}/a11y-baseline.json" http://localhost:5173 --json > "${TMPDIR:-/tmp}/a11y-round-1.json"
+   a11y-genie check --baseline "<loop>/baseline.json" http://localhost:5173 --json > "<loop>/round-1.json"
    ```
 
    Always the first baseline, every round, so the record of what was fixed keeps growing.
@@ -160,7 +177,8 @@ accessible name, give the element one (visible text, a label, or `aria-label` wh
 | **Blocked** | Anything not scanned (`summary.notScanned` above 0, any `pages[].notScanned`), or any finding or element reads `unverified` | Stop at once, in any round, with a `BLOCKED` line for each and the reason, then the `FIXED` lines so far and the closing line. It never spends the budget, because rounds can't clear it. Not scanned is fixed by a person, not in source: the server, a sign-in, the config, a state's steps. An unverified finding was found in a state the baseline did not scan; the way on is a new baseline with `scan` and the same `--states`, and the loop started again from round 1 (by the person, or by you if they say so) |
 | **Refused** | Exit 2 or 3 (or 4, should a later command reach it) | Print the `Error:` and `Hint:` lines exactly as they came, and stop. If the refusal is about a command you mistyped, correct it once and run it again; otherwise don't try other flags to get past it |
 
-Exit 130 means the person pressed Ctrl-C: stop, and say only what was done so far.
+Exit 130 means the person pressed Ctrl-C, and 129 or 143 that the run was stopped from outside (the terminal
+closed, or a `kill`): stop, and say only what was done so far.
 
 ### What you print
 
