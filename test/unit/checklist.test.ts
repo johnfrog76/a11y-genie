@@ -208,7 +208,7 @@ describe("a Fail", () => {
     expect(report).toContain("Moderate: Shown by color alone");
     expect(report).toContain("1 of these findings came from the checklist");
     expect(report).toContain(
-      "- Is anything shown by color alone? **Fail**, 2026-11-28. Note: Red alone marks the sale.",
+      "- Is everything shown by more than color alone? **Fail**, 2026-11-28. Note: Red alone marks the sale.",
     );
     expect(report.match(/ Not asked yet\./g)).toHaveLength(9);
     expect(neverClaimViolations(report)).toEqual([]);
