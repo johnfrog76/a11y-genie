@@ -150,8 +150,10 @@ export function latestScanFolder(
 
 /**
  * Each site folder under `root` that holds at least one scan folder, by name, with its newest scan. A folder of the
- * old name (scans written before issue #162, a name with no `_`) is listed only when no folder of the new name holds a
- * scan, so a site scanned before and after that change is still one site.
+ * old name (scans written before issue #162, a name with no `_`) is left out only when a folder of the new name is of
+ * the same site, so a site scanned before and after that change is still one site, and another site's old folder still
+ * counts (#272). The same site is told by the `target.origin` of the new folder's newest `scan.json`, read as untrusted;
+ * when that cannot be read, no old folder is left out on a guess.
  */
 export function sitesIn(root: string): { site: string; latest: string }[] {
   let names: string[];
@@ -165,8 +167,31 @@ export function sitesIn(root: string): { site: string; latest: string }[] {
     const latest = latestScanIn(join(root, name));
     if (latest !== undefined) sites.push({ site: name, latest });
   }
-  const current = sites.filter((s) => s.site.includes("_"));
-  return current.length > 0 ? current : sites;
+  const covered = new Set<string>();
+  for (const site of sites.filter((s) => s.site.includes("_"))) {
+    const origin = originOfScan(site.latest);
+    if (origin !== undefined) covered.add(oldOriginKey(origin));
+  }
+  return sites.filter((s) => s.site.includes("_") || !covered.has(s.site));
+}
+
+/** The `target.origin` of the scan folder's `scan.json`, or undefined when it does not read as a scan. */
+function originOfScan(folder: string): string | undefined {
+  try {
+    return originOf(readScanFile(folder, "the scan").target.origin);
+  } catch {
+    return undefined;
+  }
+}
+
+/** An origin as `new URL` gives it, or undefined for one that does not parse. */
+function originOf(origin: unknown): string | undefined {
+  if (typeof origin !== "string") return undefined;
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return undefined;
+  }
 }
 
 /** How many sites a refusal's hint names before it counts the rest (", and N more"). */
