@@ -28,8 +28,8 @@ Only `cards` looks. `scan` and `check` never start PowerShell.
 a11y-genie cards <the scan folder> --toolkit
 ```
 
-It files each card through ToolKit's own `NewPrompt` command, worst first, one card per finding. A Bug card is a
-violation and a Task card is advice. Before it files, it asks once:
+It files each card through ToolKit's own `NewPrompt` command, worst first, one card per finding. Bug for a
+violation; Task for advice or a checklist Fail. Before it files, it asks once:
 
 ```text
 File 4 cards in ToolKit, in the Space 'widget'? [y/N]
