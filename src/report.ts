@@ -470,6 +470,8 @@ export function renderReport(record: ScanRecord): string {
         ...(title === finding.plain ? [] : [`- What's wrong: ${plainText(finding.plain)}`]),
         ...wcagLines(finding.rule, finding.kind),
         `- Page: ${inlineCode(finding.page)}`,
+        // The id `ignore` takes, as report.html's *Finding id* gives it (#266).
+        `- Finding id: ${inlineCode(finding.id)}`,
         `- Kind: ${finding.kind}`,
         ...(compared(record) ? [statusLine(finding)] : []),
         `- Fix: ${plainText(finding.fix)}`,
