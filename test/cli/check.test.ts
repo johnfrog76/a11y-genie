@@ -242,9 +242,11 @@ describe.skipIf(!hasBrowser)(
         root,
       );
       expect(fixed.status).toBe(0);
-      expect(fixed.stdout.split("\n").slice(0, 3)).toEqual([
+      expect(fixed.stdout.split("\n").slice(0, 4)).toEqual([
         "1 fixed, 0 new, 1 still open (worst: critical, button-name on page)",
         `Found 1 problem on ${server.origin}/check/v2/page.html, worst first: 1 critical, 0 serious, 0 moderate, 0 minor.`,
+        // Each open finding, worst first, by the report's short title (#264); one still open has no mark.
+        "  critical  Button with no name, on page (1 element)",
         "None of them is new, so the exit is 0: the ones still open were in the baseline.",
       ]);
       const report = readFileSync(join(scanFolders(root)[1] as string, "report.md"), "utf8");
@@ -260,6 +262,12 @@ describe.skipIf(!hasBrowser)(
       expect(broken.stderr.split("\n")[0]).toBe(
         "1 fixed, 1 new, 1 still open (worst: critical, button-name on page)",
       );
+      // Under --json the finding lines go to stderr with the others; a new one ends ", new", and the fixed one is
+      // not listed (#264).
+      const listed = broken.stderr.split("\n").filter((line) => line.startsWith("  "));
+      expect(listed).toHaveLength(2);
+      expect(listed[0]).toBe("  critical  Button with no name, on page (1 element)");
+      expect(listed[1]).toMatch(/^ {2}[a-z]+ +.+, on page \(\d+ elements?, new\)$/);
       const record = JSON.parse(broken.stdout);
       expect(validate(schema, record)).toEqual([]);
       expect(record).toMatchObject({ command: "check", exit: 1, summary: { new: 1, still: 1, fixed: 1 } });
