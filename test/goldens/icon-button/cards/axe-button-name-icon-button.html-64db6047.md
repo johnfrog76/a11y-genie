@@ -1,8 +1,8 @@
-# Buttons must have discernible text on icon-button.html
+# Button with no name on icon-button.html
 
 **Type:** Bug
 
-**Rule:** `button-name` (axe-core 0.0.0), WCAG 4.1.2 Name, Role, Value: every control must have a name and say what kind of control it is.
+**Rule:** `axe/button-name` (axe-core 0.0.0), WCAG 4.1.2 Name, Role, Value: every control must have a name and say what kind of control it is.
 **Impact:** critical. **Page:** icon-button.html (`/icon-button.html`), in default.
 
 A button has no name, so a screen reader announces it only as "button" and its user cannot tell what it does.

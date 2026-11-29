@@ -46,7 +46,7 @@ Scanned `http://127.0.0.1:0000/contrast.html` with axe-core 0.0.0 in chrome 0.0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Elements must meet minimum color contrast ratio thresholds on contrast.html (`cards/axe-color-contrast-contrast.html-a8619d76.md`)
+1. Bug: Text too faint to read on contrast.html (`cards/axe-color-contrast-contrast.html-a8619d76.md`)
 
 ## What this scan cannot see
 

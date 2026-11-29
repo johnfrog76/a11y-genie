@@ -1,8 +1,8 @@
-# Images must have alternative text on impact-mix.html
+# Image with no text alternative on impact-mix.html
 
 **Type:** Bug
 
-**Rule:** `image-alt` (axe-core 0.0.0), WCAG 1.1.1 Non-text Content: images and other non-text content need a text alternative.
+**Rule:** `axe/image-alt` (axe-core 0.0.0), WCAG 1.1.1 Non-text Content: images and other non-text content need a text alternative.
 **Impact:** critical. **Page:** impact-mix.html (`/impact-mix.html`), in default.
 
 An image has no text alternative, so a person who cannot see it hears nothing about it from a screen reader, or only its file name.

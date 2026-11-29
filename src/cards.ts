@@ -3,7 +3,7 @@
  * (D6). A card is made from the scan record and nothing else, so the same `scan.json` always gives the same cards,
  * and `report.md` can list them before `a11y-genie cards` has written them (src/report.ts).
  *
- * A card has a title (the finding's `title`), a type (`Bug` for a violation, `Task` for advice or a checklist Fail) and a body that fits
+ * A card has a title (the reports' short title and the page), a type (`Bug` for a violation, `Task` for advice or a checklist Fail) and a body that fits
  * what ToolKit's `NewPrompt -Description` takes: at most 3,500 characters, with the fingerprint
  * `a11y-genie:<finding-id>` always its last line. Text from the page is quoted, labelled as quoted, fenced and cut
  * at 160 characters (principle 3), and every piece of text passes through src/printable.ts first.
@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { LIMITS } from "./context.js";
 import { IMPACTS } from "./finding.js";
 import { cut, fenced, indent, inlineCode, plainText } from "./markdown.js";
-import { criterionInWords } from "./plain.js";
+import { criterionInWords, wordingOf } from "./plain.js";
 import { printable, printableLine } from "./printable.js";
 import type { RecordElement, RecordFinding, ScanRecord } from "./scan-record.js";
 import { scanFolderName } from "./scans-folder.js";
@@ -55,7 +55,7 @@ export interface Card {
   id: string;
   /** The card's file name in `cards/`, from `cardFileName`. */
   file: string;
-  /** The finding's `title`. */
+  /** The reports' short title for the finding, and its page (`cardTitle`). */
   title: string;
   type: CardType;
   /** The card's body, at most `CARD_BODY_LIMIT`, with the fingerprint as its last line. */
@@ -110,7 +110,7 @@ function ruleLine(finding: RecordFinding, record: ScanRecord): string {
   const { rule } = finding;
   const named =
     rule.source === "axe"
-      ? `${inlineCode(cut(rule.id, PIECE.rule))} (axe-core ${plainText(cut(record.engine.axeCore, 40))})`
+      ? `${inlineCode(cut(`axe/${rule.id}`, PIECE.rule))} (axe-core ${plainText(cut(record.engine.axeCore, 40))})`
       : rule.source === "genie"
         ? `${inlineCode(cut(`genie/${rule.id}`, PIECE.rule))} (A11y Genie's own check)`
         : `${inlineCode(cut(`${rule.source}/${rule.id}`, PIECE.rule))} (the checklist, answered by a person)`;
@@ -202,6 +202,14 @@ export function cardBody(finding: RecordFinding, record: ScanRecord, limit = CAR
   return `${start}${end}`;
 }
 
+/**
+ * A card's title: the reports' short title for the finding (src/plain.ts), then its page, so a card read on its own
+ * says where. A rule with no words of A11y Genie's own keeps its `plain`, as the reports do (#268).
+ */
+export function cardTitle(finding: RecordFinding): string {
+  return `${wordingOf(finding.rule, finding.kind)?.title ?? finding.plain} on ${finding.page}`;
+}
+
 /** The card's file: its title as a heading, its type, then its body. */
 export function cardFile(card: Card): string {
   return `# ${plainText(cut(card.title, PIECE.title))}\n\n**Type:** ${card.type}\n\n${card.body}\n`;
@@ -228,7 +236,7 @@ export function cardsOf(record: ScanRecord): Card[] {
     return {
       id: finding.id,
       file,
-      title: finding.title,
+      title: cardTitle(finding),
       type: cardType(finding.kind, finding.rule.source),
       body: cardBody(finding, record),
     };

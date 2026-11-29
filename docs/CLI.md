@@ -113,8 +113,8 @@ Exit 2: a refusal. The step grammar is in [STEPS.md](STEPS.md).
 ### `cards`
 
 Writes one card per finding of a stored scan into its folder, as `cards/<name>.md`, worst first. A finding is one
-rule on one page, with every element it hit. Each card has a title, a type (`Bug` for a violation, `Task` for
-advice), the rule, the fix and the elements, quoted from the page, and ends with the line
+rule on one page, with every element it hit. Each card has a title (the reports' short title and the page), a type
+(`Bug` for a violation, `Task` for advice or a checklist Fail), the rule, the fix and the elements, quoted from the page, and ends with the line
 `a11y-genie:<finding-id>`.
 
 ```sh
