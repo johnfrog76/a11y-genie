@@ -1206,8 +1206,9 @@ ending with the fingerprint. Every piece of text goes through `src/printable.ts`
   `--site` takes an origin, `http://localhost:5173`: its folder is found by the origin key, then by the old name,
   whose scan is used only when it says it is of that origin, since the old name was shared by `http` and `https`.
   `<scan>` and `--site` together are refused. A site folder of
-  the old name, from before issue #162, counts only when no folder of the new name holds a scan, so a site scanned
-  before and after that change is one site. The lookup reads
+  the old name, from before issue #162, is left out only when a folder of the new name is of the same site, told by
+  the `target.origin` of its newest `scan.json`, so a site scanned before and after that change is one site, and
+  another site's old folder still counts. When that `scan.json` cannot be read, no old folder is left out. The lookup reads
   the per-user scans folder (or `A11Y_GENIE_SCANS_DIR`) only: a scan written under `--out` is read by giving its
   folder. The `scan.json` is read as `check` reads its baseline (`src/baseline.ts`): held to the 50 MB limit,
   parsed as JSON only, and checked against `schema/scan-1.json` before a field is read. A refusal writes nothing.
