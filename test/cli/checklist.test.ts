@@ -64,7 +64,7 @@ describe("a11y-genie checklist --answers", () => {
     expect(readFileSync(join(folder, "report.md"), "utf8")).toBe(before);
     const cards = spawnSync(process.execPath, [cli, "cards", folder, "--offline"], { encoding: "utf8" });
     expect(cards.status).toBe(0);
-    expect(cards.stdout).toMatch(/Task: Shown by colour alone on everything\.html \(manual-colour-alone-/);
+    expect(cards.stdout).toMatch(/Task: Shown by color alone on everything\.html \(manual-color-alone-/);
   });
 
   it("refuses with no terminal and no --answers, and writes nothing", () => {
@@ -86,8 +86,8 @@ describe("a11y-genie checklist --answers", () => {
     ],
     [
       "an item the checklist does not have",
-      { page: "everything.html", item: "colour", answer: "pass" },
-      /no item "colour"/,
+      { page: "everything.html", item: "color", answer: "pass" },
+      /no item "color"/,
     ],
     [
       "a Fail with no note",

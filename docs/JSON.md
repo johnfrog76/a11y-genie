@@ -608,7 +608,7 @@ its `--answers` takes. Its JSON Schema is `schema/checklist-1.json`, in the pack
   "scan": "2026-11-19T20:14:03Z",
   "answers": [
     { "page": "home", "item": "focus-order", "answer": "pass", "date": "2026-11-28" },
-    { "page": "home", "item": "colour-alone", "answer": "fail", "note": "The sale price is shown only in red.", "date": "2026-11-28" }
+    { "page": "home", "item": "color-alone", "answer": "fail", "note": "The sale price is shown only in red.", "date": "2026-11-28" }
   ]
 }
 ```
@@ -618,7 +618,7 @@ its `--answers` takes. Its JSON Schema is `schema/checklist-1.json`, in the pack
 | `kind`, `version` | `a11y-genie-checklist` and `1` |
 | `scan` | The `startedAt` of the scan the answers are about. A `checklist.json` whose `scan` is another scan's is refused. May be left out of an `--answers` file |
 | `answers[].page` | A page's `key`, as `scan.json` names it: one with a state that was scanned |
-| `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `colour-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (`src/checklist-items.ts`, which gives each its question and WCAG criteria) |
+| `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `color-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (`src/checklist-items.ts`, which gives each its question and WCAG criteria) |
 | `answers[].answer` | `pass`, `fail`, `not-applicable` or `skip`. An item with no answer has not been asked yet |
 | `answers[].note` | The person's note, one line, at most 500 characters. Always there on a `fail`: what was found |
 | `answers[].date` | The day the answer was given, `YYYY-MM-DD`, in UTC. In an `--answers` file it may be left out, and is then the day the file is read |

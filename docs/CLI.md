@@ -193,7 +193,7 @@ Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md))
 ### `checklist`
 
 Asks a person, page by page, the 11 questions automated rules cannot answer: focus order, the focus indicator,
-alternative text, headings and labels, colour alone, 200% zoom, 320 px width, error messages, captions, motion, and
+alternative text, headings and labels, color alone, 200% zoom, 320 px width, error messages, captions, motion, and
 the page's main task with a real screen reader. Each is answered Pass, Fail, Not applicable or Skip, with a note; a
 Fail needs one, saying what was found.
 

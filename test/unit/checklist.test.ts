@@ -163,7 +163,7 @@ describe("a Fail", () => {
   const record = readGoldenRecord("everything");
   const checklist = parse(
     file([
-      { page: "everything.html", item: "colour-alone", answer: "fail", note: "Red alone marks the sale." },
+      { page: "everything.html", item: "color-alone", answer: "fail", note: "Red alone marks the sale." },
       { page: "everything.html", item: "focus-order", answer: "pass" },
     ]),
   );
@@ -171,8 +171,8 @@ describe("a Fail", () => {
   it("is a manual finding: a violation at moderate, with the note and no elements", () => {
     const [finding] = checklistFindings(checklist);
     expect(finding).toMatchObject({
-      id: "manual/colour-alone@everything.html",
-      rule: { source: "manual", id: "colour-alone", wcag: ["1.4.1"], helpUrl: "" },
+      id: "manual/color-alone@everything.html",
+      rule: { source: "manual", id: "color-alone", wcag: ["1.4.1"], helpUrl: "" },
       kind: "violation",
       impact: "moderate",
       elements: [],
@@ -184,7 +184,7 @@ describe("a Fail", () => {
   it("is among the findings the reports and cards read, after the automated moderate ones, and counted", () => {
     const read = withChecklist(record, checklist);
     const ids = read.findings.map((finding) => finding.id);
-    const at = ids.indexOf("manual/colour-alone@everything.html");
+    const at = ids.indexOf("manual/color-alone@everything.html");
     expect(at).toBeGreaterThan(-1);
     for (const finding of read.findings.slice(0, at))
       expect(["critical", "serious", "moderate"]).toContain(finding.impact);
@@ -200,15 +200,15 @@ describe("a Fail", () => {
     const card = cardsOf(withChecklist(record, checklist)).find((c) => c.id.startsWith("manual/"));
     expect(card?.type).toBe("Task");
     expect(card?.body).not.toContain("**Elements");
-    expect(card?.body.split("\n").at(-1)).toBe("a11y-genie:manual/colour-alone@everything.html");
+    expect(card?.body.split("\n").at(-1)).toBe("a11y-genie:manual/color-alone@everything.html");
   });
 
   it("shows in report.md with its note, and the checklist section lists every item", () => {
     const report = renderReport(withChecklist(record, checklist));
-    expect(report).toContain("Moderate: Shown by colour alone");
+    expect(report).toContain("Moderate: Shown by color alone");
     expect(report).toContain("1 of these findings came from the checklist");
     expect(report).toContain(
-      "- Is anything shown by colour alone? **Fail**, 2026-11-28. Note: Red alone marks the sale.",
+      "- Is anything shown by color alone? **Fail**, 2026-11-28. Note: Red alone marks the sale.",
     );
     expect(report.match(/ Not asked yet\./g)).toHaveLength(9);
     expect(neverClaimViolations(report)).toEqual([]);

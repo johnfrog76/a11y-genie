@@ -71,14 +71,14 @@ export const CHECKLIST_ITEMS: readonly ChecklistItem[] = Object.freeze([
     },
   },
   {
-    id: "colour-alone",
+    id: "color-alone",
     wcag: ["1.4.1"],
-    question: "Is anything shown by colour alone?",
-    cannotSee: "Whether anything is shown by colour alone (WCAG 1.4.1).",
+    question: "Is anything shown by color alone?",
+    cannotSee: "Whether anything is shown by color alone (WCAG 1.4.1).",
     words: {
-      title: "Shown by colour alone",
-      plain: "Something is shown by colour alone, so a person who cannot tell the colours apart misses it.",
-      fix: "Add text, a shape or a pattern beside the colour.",
+      title: "Shown by color alone",
+      plain: "Something is shown by color alone, so a person who cannot tell the colors apart misses it.",
+      fix: "Add text, a shape or a pattern beside the color.",
     },
   },
   {

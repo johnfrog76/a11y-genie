@@ -238,7 +238,7 @@ function failFinding(answer: ChecklistAnswer): RecordFinding {
     impact: MANUAL_IMPACT,
     page: answer.page,
     title: findingTitle(words.title, answer.page),
-    plain: `${words.plain} What the person found, with the checklist on ${answer.date}: ${answer.note ?? ""}`,
+    plain: `${words.plain} What the person found, answering the checklist on ${answer.date}: ${answer.note ?? ""}`,
     fix: words.fix,
     elements: [],
     status: "new",

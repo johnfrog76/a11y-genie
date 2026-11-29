@@ -171,14 +171,14 @@ Scanned `http://127.0.0.1:0000/everything.html` with axe-core 0.0.0 in chrome 0.
     Some page content is not contained by landmarks
   ```
 
-### 7. Moderate: Shown by colour alone
+### 7. Moderate: Shown by color alone
 
-- Rule: `manual/colour-alone`
-- What's wrong: Something is shown by colour alone, so a person who cannot tell the colours apart misses it. What the person found, with the checklist on 2026-11-28: The sale price is shown only in red.
+- Rule: `manual/color-alone`
+- What's wrong: Something is shown by color alone, so a person who cannot tell the colors apart misses it. What the person found, answering the checklist on 2026-11-28: The sale price is shown only in red.
 - WCAG: 1.4.1
 - Page: `everything.html`
 - Kind: violation
-- Fix: Add text, a shape or a pattern beside the colour.
+- Fix: Add text, a shape or a pattern beside the color.
 
 ### 8. Minor: Empty heading
 
@@ -242,7 +242,7 @@ One card per finding, worst first. `a11y-genie cards` writes them into the `card
 4. Bug: Keyboard focus moves to this element, and nothing about it changes on screen on everything.html (`cards/genie-focus-visible-everything.html-37dab767.md`)
 5. Bug: Heading levels should only increase by one on everything.html (`cards/axe-heading-order-everything.html-ea3f56fa.md`)
 6. Bug: All page content should be contained by landmarks on everything.html (`cards/axe-region-everything.html-a983009f.md`)
-7. Task: Shown by colour alone on everything.html (`cards/manual-colour-alone-everything.html-76ba65e4.md`)
+7. Task: Shown by color alone on everything.html (`cards/manual-color-alone-everything.html-c3caa608.md`)
 8. Bug: Headings should not be empty on everything.html (`cards/axe-empty-heading-everything.html-20d017e1.md`)
 9. Task: The page has no skip link among its first three tabbable elements on everything.html (`cards/genie-skip-link-everything.html-88738fdf.md`)
 
@@ -280,7 +280,7 @@ A person's answers to the questions automated rules cannot answer, given with `a
 - Is the focus indicator easy to see against every background it lands on? Not asked yet.
 - Does every image's alternative text say what the image is for? Not asked yet.
 - Do headings and labels describe what follows them? Not asked yet.
-- Is anything shown by colour alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
+- Is anything shown by color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
 - Zoom to 200%: is everything still readable and usable? Not asked yet.
 - At 320 px wide, does the page work without scrolling sideways? Not asked yet.
 - Do error messages say which field and how to fix it? Not asked yet.
@@ -297,7 +297,7 @@ Automated rules find only some problems. A person has to check what they cannot:
 - A focus indicator drawn away from the element (outside it, its two nearest ancestors' styles, and a few pixels around it) is not seen; check focus by hand where a design draws it elsewhere (WCAG 2.4.7).
 - Whether every image's alternative text says what the image is for (WCAG 1.1.1).
 - Whether headings and labels describe what follows them (WCAG 2.4.6).
-- Whether anything is shown by colour alone (WCAG 1.4.1).
+- Whether anything is shown by color alone (WCAG 1.4.1).
 - Whether everything is still readable and usable at 200% zoom (WCAG 1.4.4).
 - Whether the page works at 320 px wide without scrolling sideways (WCAG 1.4.10).
 - Whether error messages say which field and how to fix it (WCAG 3.3.1, 3.3.3).

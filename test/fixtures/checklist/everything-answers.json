@@ -5,7 +5,7 @@
     { "page": "everything.html", "item": "focus-order", "answer": "pass", "date": "2026-11-28" },
     {
       "page": "everything.html",
-      "item": "colour-alone",
+      "item": "color-alone",
       "answer": "fail",
       "note": "The sale price is shown only in red.",
       "date": "2026-11-28"

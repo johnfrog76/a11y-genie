@@ -161,7 +161,7 @@ async function askAll(
   asker.say(
     `The checklist: ${CHECKLIST_ITEMS.length} questions for each of ${pages.length === 1 ? "1 page" : `${pages.length} pages`}, ` +
       "which automated rules cannot answer. Look at the page in a browser as you answer. " +
-      `The answers of each page are saved in ${CHECKLIST_FILE} when the page is done.`,
+      `Each page's answers are saved in ${CHECKLIST_FILE} when the page is done.`,
   );
   let pagesDone = 0;
   for (const [p, page] of pages.entries()) {
@@ -236,7 +236,7 @@ export async function checklistCommand(
         asker.say("");
         console.log(
           printable(
-            `Stopped before the end. ${run.pagesDone === 0 ? "No page was finished this time, so nothing new was saved" : `The answers of ${run.pagesDone === 1 ? "1 finished page are" : `${run.pagesDone} finished pages are`} saved in ${CHECKLIST_FILE}`}; ` +
+            `Stopped before the end. ${run.pagesDone === 0 ? "No page was finished this time, so nothing new was saved" : `${run.pagesDone === 1 ? "1 finished page's answers are" : `${run.pagesDone} finished pages' answers are`} saved in ${CHECKLIST_FILE}`}; ` +
               "run checklist again to go on. The reports are written again when the checklist is finished.",
           ),
         );
