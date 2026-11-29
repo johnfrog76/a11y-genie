@@ -383,7 +383,8 @@ found, and each page not scanned with its reason); the findings worst first, eac
 `src/plain.ts` (axe-core's `help` for a rule it has no words for), with its rule, a *What's wrong* line
 with its `plain` where that differs from the title, its WCAG criteria each named in plain words (such as `1.4.3 Contrast (Minimum): text must stand out
 from its background`, from `src/plain.ts`, or the number alone for a criterion it has no words for; an advice
-finding gives them as context, since advice is never a WCAG failure), page, fix and elements (with how many are
+finding gives them as context, since advice is never a WCAG failure), page, its *Finding id* (the id `ignore`
+takes), fix and elements (with how many are
 not listed, when some were cut; a contrast element also has a `Colours:` line naming the pair, such as
 `#9a9a9a on #ffffff, 2.81, needs 4.5`, from the record's numbers; and each element says what axe-core or the
 check said about it, where that was not already said above it; once compared, its `Status:`, each element marked

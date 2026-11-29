@@ -23,6 +23,7 @@ import {
   type RecordFinding,
   type RecordPage,
   type ScanRecord,
+  wasRedirected,
 } from "./scan-record.js";
 
 /** The longest a quoted piece of the page's HTML may be in a report (src/context.ts). */
@@ -159,7 +160,7 @@ function findingElementLines(finding: RecordFinding): string[] {
 function redirectLine(page: RecordPage): string[] {
   const requested = page.requestedUrl ?? page.url;
   const redirects = page.redirects ?? 0;
-  if (requested === page.url && redirects === 0) return [];
+  if (!wasRedirected(page)) return [];
   const other = sameOrigin(requested, page.url) === false;
   return [
     `Asked for ${inlineCode(requested)}; after ${plural(redirects, "redirect", "redirects")} it ended on ` +
@@ -470,6 +471,8 @@ export function renderReport(record: ScanRecord): string {
         ...(title === finding.plain ? [] : [`- What's wrong: ${plainText(finding.plain)}`]),
         ...wcagLines(finding.rule, finding.kind),
         `- Page: ${inlineCode(finding.page)}`,
+        // The id `ignore` takes, as report.html's *Finding id* gives it (#266).
+        `- Finding id: ${inlineCode(finding.id)}`,
         `- Kind: ${finding.kind}`,
         ...(compared(record) ? [statusLine(finding)] : []),
         `- Fix: ${plainText(finding.fix)}`,
