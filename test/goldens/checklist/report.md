@@ -305,7 +305,7 @@ A person's answers to the questions automated rules cannot answer, given with `a
 - Is the focus indicator easy to see against every background it lands on? Not asked yet.
 - Does every image's alternative text say what the image is for? Not asked yet.
 - Do headings and labels describe what follows them? Not asked yet.
-- Is anything shown by color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
+- Is everything shown by more than color alone? **Fail**, 2026-11-28. Note: The sale price is shown only in red.
 - Zoom to 200%: is everything still readable and usable? Not asked yet.
 - At 320 px wide, does the page work without scrolling sideways? Not asked yet.
 - Do error messages say which field and how to fix it? Not asked yet.

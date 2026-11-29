@@ -642,7 +642,7 @@ The 11 items, in the order the checklist asks them:
 | `focus-indicator` | Is the focus indicator easy to see against every background it lands on? | 2.4.7, 1.4.11 |
 | `alt-text` | Does every image's alternative text say what the image is for? | 1.1.1 |
 | `headings-labels` | Do headings and labels describe what follows them? | 2.4.6 |
-| `color-alone` | Is anything shown by color alone? | 1.4.1 |
+| `color-alone` | Is everything shown by more than color alone? | 1.4.1 |
 | `zoom-200` | Zoom to 200%: is everything still readable and usable? | 1.4.4 |
 | `reflow-320` | At 320 px wide, does the page work without scrolling sideways? | 1.4.10 |
 | `error-messages` | Do error messages say which field and how to fix it? | 3.3.1, 3.3.3 |
