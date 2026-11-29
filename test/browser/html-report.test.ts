@@ -104,15 +104,17 @@ describe.skipIf(!hasBrowser)(
         writeFileSync(join(site, "impact-mix.html"), renderHtmlReport(readGoldenRecord("impact-mix")));
         writeFileSync(join(site, "check.html"), renderHtmlReport(goldenCheckRecord()));
         writeFileSync(join(site, "clean.html"), renderHtmlReport(readGoldenRecord("clean")));
+        // One of each kind of result: every part a report can have that a scan of one page gives.
+        writeFileSync(join(site, "everything.html"), renderHtmlReport(readGoldenRecord("everything")));
         server = await startFixtureServer(site);
       });
       afterAll(async () => {
         await server.close();
       });
 
-      it("finds nothing critical or serious in the impact-mix, check and empty reports, light, dark and at 320 px", async () => {
+      it("finds nothing critical or serious in the everything, impact-mix, check and empty reports, light, dark and at 320 px", async () => {
         const states = parseStateFlags(["dark: colorScheme dark", "phone: viewport 320x800"]);
-        const pages = ["impact-mix.html", "check.html", "clean.html"].map((page) => ({
+        const pages = ["everything.html", "impact-mix.html", "check.html", "clean.html"].map((page) => ({
           url: server.url(page),
           states,
         }));

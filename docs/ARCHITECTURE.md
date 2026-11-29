@@ -1085,7 +1085,9 @@ write it again later.
   validator for exactly the keywords `schema/scan-1.json` uses, and throws on any other, so the schema cannot
   outgrow it. The schema test runs it over every golden and over a record the browser test has just made, and
   `check` runs it over its baseline before it reads anything from it.
-- **Goldens.** `test/goldens/<page>/scan.json`, `report.md` and `report.html` for the golden fixture pages are written
+- **Goldens.** `test/goldens/<page>/scan.json`, `report.md` and `report.html` for the golden fixture pages
+  (`GOLDEN_PAGES` in `test/helpers/goldens.ts`; `everything.html` has one of each kind of result: a violation of
+  each impact, an own check that fires, advice and a needs-review item) are written
   by `test/browser/goldens.test.ts` in the real Chrome, after the port, the times and the versions of this
   tool, axe-core and the browser are replaced by fixed values (`test/helpers/goldens.ts`). The rule count is
   kept, so an axe-core upgrade shows in the diff. `test/goldens/check/report.html` is a `check` made with no
@@ -1095,7 +1097,7 @@ write it again later.
   the real Chrome with every request routed, and holds it to one request, the document's own, with nothing on the
   console (a style the content security policy refused would be logged there). A page that asks for a stylesheet,
   an image and an address shows each in the same list, so the check is seen to work. The same file scans the
-  impact-mix, `check` and empty reports with A11y Genie, in light, dark and at 320 px, and fails on any critical
+  everything, impact-mix, `check` and empty reports with A11y Genie, in light, dark and at 320 px, and fails on any critical
   or serious finding. `test/unit/html-report.test.ts` computes the hashes of the golden's inline style and script
   and holds the policy to them, and renders a record with hostile text in every field.
 
