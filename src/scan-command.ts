@@ -13,9 +13,11 @@ import { parseArgs } from "node:util";
 import { printRunBanner } from "./banner.js";
 import { previousScan } from "./baseline.js";
 import { BROWSER_CHANNELS, DEFAULT_CHANNEL, isBrowserChannel } from "./browser.js";
+import { TERMINAL_FINDINGS_LISTED } from "./cards.js";
 import { notCheckedNow, sincePreviousLine, unverifiedOf, withPrevious } from "./compare.js";
-import type { Impact } from "./finding.js";
+import { type Impact, IMPACTS } from "./finding.js";
 import { renderHtmlReport } from "./html-report.js";
+import { wordingOf } from "./plain.js";
 import { narrationLines, NARRATION_DIR, renderTranscript } from "./narrate.js";
 import { checkOutFolder } from "./out-folder.js";
 import { printable, printableLine } from "./printable.js";
@@ -26,7 +28,7 @@ import { DEFAULT_FAIL_ON, parseFailOn, parseTags } from "./rule-flags.js";
 import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
 import { planScan, type ScanPlan } from "./scan-plan.js";
-import { originOf, scanJson, type ScanRecord } from "./scan-record.js";
+import { originOf, type RecordFinding, scanJson, type ScanRecord } from "./scan-record.js";
 import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.js";
 
 const SERVE_HINT =
@@ -340,6 +342,7 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
             `${count("critical")} critical, ${count("serious")} serious, ` +
             `${count("moderate")} moderate, ${count("minor")} minor.`,
     );
+    if (found > 0 && record.command !== "narrate") lines.push(...findingLines(record, carried));
   }
   if (carried.length > 0) {
     lines.push(`${carried.length} ${found > 0 ? "more " : ""}still open, not checked this time.`);
@@ -369,6 +372,27 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
   const review = record.summary.needsReview;
   if (review > 0) lines.push(`${review} more ${review === 1 ? "needs" : "need"} a person to look.`);
   lines.push(`Wrote ${folder}`);
+  return lines;
+}
+
+/**
+ * The open violations this run found, worst first, one line each, at most TERMINAL_FINDINGS_LISTED, so a person
+ * can find their way into the report: impact, the report's short title, the page, the element count, and on a
+ * `check` ", new" for a finding the baseline did not have. The states are in the reports, not here (#264).
+ */
+export function findingLines(record: ScanRecord, carried: readonly RecordFinding[]): string[] {
+  const open = record.findings.filter(
+    (f) => f.kind === "violation" && f.status !== "fixed" && !carried.includes(f),
+  );
+  const width = Math.max(...IMPACTS.map((impact) => impact.length));
+  const lines = open.slice(0, TERMINAL_FINDINGS_LISTED).map((f) => {
+    const title = wordingOf(f.rule, f.kind)?.title ?? f.title;
+    const n = f.elements.length + (f.elementsCut ?? 0);
+    const isNew = record.command === "check" && f.status === "new" ? ", new" : "";
+    return `  ${(f.impact ?? "").padEnd(width)}  ${title}, on ${f.page} (${n} ${n === 1 ? "element" : "elements"}${isNew})`;
+  });
+  const more = open.length - TERMINAL_FINDINGS_LISTED;
+  if (more > 0) lines.push(`  and ${more} more: report.md lists every one.`);
   return lines;
 }
 

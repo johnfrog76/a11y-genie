@@ -27,6 +27,9 @@ export const CARD_BODY_LIMIT = 3500;
 /** The most elements a card lists; the rest are counted. */
 export const CARD_ELEMENTS_LISTED = 10;
 
+/** The most findings `scan` and `check` list on the terminal, worst first; the rest are counted (src/scan-command.ts). */
+export const TERMINAL_FINDINGS_LISTED = 10;
+
 /** The longest a piece of a card may be, so its head always leaves room for an element and the fingerprint. */
 const PIECE = {
   title: 200,
