@@ -1,6 +1,6 @@
 # The JSON A11y Genie reads and writes
 
-This document has two parts:
+This document has three parts:
 
 1. **Findings**: the shape A11y Genie gives each finding and each *needs review* item. `scan.json` is built
    from these.
@@ -628,10 +628,26 @@ its `--answers` takes. Its JSON Schema is `schema/checklist-1.json`, in the pack
 | `kind`, `version` | `a11y-genie-checklist` and `1` |
 | `scan` | The `startedAt` of the scan the answers are about. A `checklist.json` whose `scan` is another scan's is refused. May be left out of an `--answers` file |
 | `answers[].page` | A page's `key`, as `scan.json` names it: one with a state that was scanned |
-| `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `color-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (`src/checklist-items.ts`, which gives each its question and WCAG criteria) |
+| `answers[].item` | The item: `focus-order`, `focus-indicator`, `alt-text`, `headings-labels`, `color-alone`, `zoom-200`, `reflow-320`, `error-messages`, `captions`, `motion` or `screen-reader` (the questions are below) |
 | `answers[].answer` | `pass`, `fail`, `not-applicable` or `skip`. An item with no answer has not been asked yet |
 | `answers[].note` | The person's note, one line, at most 500 characters. Always there on a `fail`: what was found |
 | `answers[].date` | The day the answer was given, `YYYY-MM-DD`, in UTC. In an `--answers` file it may be left out, and is then the day the file is read |
+
+The 11 items, in the order the checklist asks them:
+
+| `item` | The question | WCAG |
+| --- | --- | --- |
+| `focus-order` | Tab through the page: does focus follow the reading order? | 2.4.3 |
+| `focus-indicator` | Is the focus indicator easy to see against every background it lands on? | 2.4.7, 1.4.11 |
+| `alt-text` | Does every image's alternative text say what the image is for? | 1.1.1 |
+| `headings-labels` | Do headings and labels describe what follows them? | 2.4.6 |
+| `color-alone` | Is anything shown by color alone? | 1.4.1 |
+| `zoom-200` | Zoom to 200%: is everything still readable and usable? | 1.4.4 |
+| `reflow-320` | At 320 px wide, does the page work without scrolling sideways? | 1.4.10 |
+| `error-messages` | Do error messages say which field and how to fix it? | 3.3.1, 3.3.3 |
+| `captions` | Do video and audio have captions or a transcript? | 1.2.2, 1.2.3 |
+| `motion` | Does moving content pause, and does motion respect reduced motion? | 2.2.2 |
+| `screen-reader` | With a real screen reader, can you finish the page's main task? | 4.1.2 |
 
 A `fail` becomes a finding in the reports and the cards, never in `scan.json`: `id` `manual/<item>@<page>`,
 `rule.source` `manual`, `rule.id` the item, `rule.wcag` its criteria, `kind` `violation`, no elements, and

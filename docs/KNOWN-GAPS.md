@@ -31,7 +31,7 @@ rescan's *fixed*, will not reach a card that is already there.
 
 What you can do today: nothing is lost. `a11y-genie check --baseline <scan>` already says which findings are
 new, still open and fixed since an earlier scan, from the files of the scans themselves
-(the [README](../README.md), *Usage*).
+([QUICKSTART.md](QUICKSTART.md), *Rescan, and use it in CI*).
 
 ## G2: the card system gives no machine-readable reply
 
@@ -130,7 +130,6 @@ that refuses it, WebRTC sends no UDP, and no name is looked up but `localhost` a
 
 These are planned and not built yet. Each one comes off this list in the same change that builds it.
 
-- **An HTML report.** One `report.html` that opens from disk, with no network, next to `report.md`.
 - **Play.** A button in the HTML report that reads a narrated flow's transcript aloud, with the voices already
   on your machine only, so no page text leaves it.
 - **npm.** A11y Genie is not on npm yet, so `npx a11y-genie` does not work. Until it is, build it from a clone

@@ -33,9 +33,11 @@ Every report says what a scan cannot see.
 A11y Genie is in early development. Today:
 
 - `scan <url>` scans a page, or the pages and states in a config file, with axe-core and A11y Genie's own
-  checks in the installed Chrome, and writes `scan.json` and `report.md`, worst first, in plain words.
+  checks in the installed Chrome, and writes `scan.json`, `report.md` and `report.html`, worst first, in plain words.
   [docs/JSON.md](docs/JSON.md) says what they hold, and [docs/CONFIG.md](docs/CONFIG.md) the config file.
 - `check --baseline <scan> <url>` rescans and says what is new, still open and fixed since that scan.
+- `cards`, `report`, `ignore` and `checklist` work on a scan once it is written, and `narrate` says a flow
+  as a screen reader would: [docs/CLI.md](docs/CLI.md) has each one.
 - `rules` lists every rule a scan runs.
 - `prompt` prints the prompt file for a coding agent,
   [agentic/fix-loop.prompt.md](agentic/fix-loop.prompt.md): scan, fix, rescan with `check --baseline`, and when to stop.
@@ -63,36 +65,28 @@ a11y-genie --version
 
 ## Usage
 
-Start the site you want to scan, then give A11y Genie one of its pages. Here the site runs on your own machine,
-on port 5173:
-
 ```sh
 a11y-genie scan http://localhost:5173/
 ```
 
-It prints what it found, worst first, and the last line names the folder it wrote: `scan.json` and
-`report.md`. The exit is 1 when it found a problem or could not scan the page, and 0 when it found none.
-Finding none does not mean there are none: the report says what a scan cannot see.
-[docs/EXIT-CODES.md](docs/EXIT-CODES.md) lists every exit code.
+[docs/QUICKSTART.md](docs/QUICKSTART.md) goes on from here: the reports, cards, a rescan, CI, the checklist and a
+config file. `a11y-genie --help` lists every command and flag.
 
-Fix something, then rescan against that first scan. It says what is fixed, what is new and what is still open:
+## Docs
 
-```sh
-a11y-genie check --baseline <the folder it wrote>/scan.json http://localhost:5173/
-```
-
-To hand the findings to whoever fixes them, write one card per finding into the scan folder, as Markdown files in
-`cards/`, worst first. With no folder named, it reads the latest scan, when the scans folder holds one site:
-
-```sh
-a11y-genie cards <the folder it wrote>
-```
-
-`a11y-genie --help` lists every command and flag. [docs/CLI.md](docs/CLI.md) says what each one does,
-and [docs/CHECKS.md](docs/CHECKS.md) what a scan checks.
-
-[docs/KNOWN-GAPS.md](docs/KNOWN-GAPS.md) lists what is planned and not built yet, and the limits A11y Genie
-was built with.
+- [QUICKSTART.md](docs/QUICKSTART.md): install, a first scan, the reports, cards, CI and the checklist.
+- [CLI.md](docs/CLI.md): what each command and flag does.
+- [CHECKS.md](docs/CHECKS.md): what a scan checks.
+- [CONFIG.md](docs/CONFIG.md): the config file.
+- [STEPS.md](docs/STEPS.md): the steps of a state or a flow.
+- [FIX-LOOP.md](docs/FIX-LOOP.md): the fix loop a coding agent runs.
+- [TOOLKIT.md](docs/TOOLKIT.md): filing cards in ToolKit.
+- [JSON.md](docs/JSON.md): what `scan.json` and the reports hold.
+- [EXIT-CODES.md](docs/EXIT-CODES.md): every exit code and refusal.
+- [KNOWN-GAPS.md](docs/KNOWN-GAPS.md): what is not built yet, and the limits.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts work and why.
+- [DECK.md](docs/DECK.md): the project's deck.
+- [RELEASING.md](docs/RELEASING.md): how a release is made.
 
 ## Work on it
 
