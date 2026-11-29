@@ -326,7 +326,7 @@ Notes on the flags:
 - **Standard error** holds the refusals (`Error:` and `Hint:`) and, under `--json`, the lines a person reads.
 - **The lines for a person** of `scan`, `check` and `narrate` go to stdout without `--json`: what is new or
   fixed, anything not scanned, how many problems, what the page tried and was stopped from doing, how many items
-  need a person to look, and the folder written.
+  need review, and the folder written.
 - **The files** go in a new folder for each scan, outside the project that is scanned: `scan.json`; `report.md`
   and `report.html`, unless `--format` leaves them out; and `narration/` for a narrated flow. Nothing is written inside a scanned project. A
   scan folder appears whole or not at all: a write that fails part way, such as on a full disk, is a refusal and

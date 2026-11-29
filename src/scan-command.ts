@@ -301,7 +301,7 @@ export function writeScan(prepared: PreparedScan, record: ScanRecord, write = wr
 
 /**
  * The lines for a person after the first: what was not scanned, how many problems, redirects, what the page
- * tried, why the exit is 0, what needs a person to look, and where the scan was written. Not yet printable:
+ * tried, why the exit is 0, how many items need review, and where the scan was written. Not yet printable:
  * `say` strips them, since addresses in them are the page's to choose.
  */
 export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: string): string[] {
@@ -371,7 +371,7 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
     );
   }
   const review = record.summary.needsReview;
-  if (review > 0) lines.push(`${review} more ${review === 1 ? "needs" : "need"} a person to look.`);
+  if (review > 0) lines.push(`${review} more ${review === 1 ? "needs" : "need"} review.`);
   lines.push(`Wrote ${folder}`);
   return lines;
 }
