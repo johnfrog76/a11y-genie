@@ -85,8 +85,8 @@ Scanned `http://127.0.0.1:0000/states.html` with axe-core 0.0.0 in chrome 0.0.0.
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Buttons must have discernible text on states.html (`cards/axe-button-name-states.html-4d2329f0.md`)
-2. Bug: Elements must meet minimum color contrast ratio thresholds on states.html (`cards/axe-color-contrast-states.html-b0fef9dc.md`)
+1. Bug: Button with no name on states.html (`cards/axe-button-name-states.html-4d2329f0.md`)
+2. Bug: Text too faint to read on states.html (`cards/axe-color-contrast-states.html-b0fef9dc.md`)
 
 ## What this scan cannot see
 

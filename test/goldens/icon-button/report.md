@@ -53,7 +53,7 @@ Scanned `http://127.0.0.1:0000/icon-button.html` with axe-core 0.0.0 in chrome 0
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Buttons must have discernible text on icon-button.html (`cards/axe-button-name-icon-button.html-64db6047.md`)
+1. Bug: Button with no name on icon-button.html (`cards/axe-button-name-icon-button.html-64db6047.md`)
 
 ## What this scan cannot see
 

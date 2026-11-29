@@ -1,4 +1,4 @@
-# Keyboard focus moves to this element, and nothing about it changes on screen on everything.html
+# No visible sign of keyboard focus on everything.html
 
 **Type:** Bug
 

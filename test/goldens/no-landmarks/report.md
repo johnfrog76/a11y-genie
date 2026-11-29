@@ -109,9 +109,9 @@ Scanned `http://127.0.0.1:0000/no-landmarks.html` with axe-core 0.0.0 in chrome 
 
 One card per finding, worst first. `a11y-genie cards` writes them into the `cards` folder beside this report.
 
-1. Bug: Document should have one main landmark on no-landmarks.html (`cards/axe-landmark-one-main-no-landmarks.html-c880b2e8.md`)
-2. Bug: The page has no landmarks: no banner, navigation, main or contentinfo on no-landmarks.html (`cards/genie-no-landmarks-no-landmarks.html-66bda6e2.md`)
-3. Bug: All page content should be contained by landmarks on no-landmarks.html (`cards/axe-region-no-landmarks.html-19e45890.md`)
+1. Bug: No main landmark on no-landmarks.html (`cards/axe-landmark-one-main-no-landmarks.html-c880b2e8.md`)
+2. Bug: No landmarks at all on no-landmarks.html (`cards/genie-no-landmarks-no-landmarks.html-66bda6e2.md`)
+3. Bug: Content outside every landmark on no-landmarks.html (`cards/axe-region-no-landmarks.html-19e45890.md`)
 
 ## What this scan cannot see
 

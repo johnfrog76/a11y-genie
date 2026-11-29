@@ -1,4 +1,4 @@
-# An element reacts to a click, but it is not a control: a keyboard cannot reach it and a screen reader does not name it on everything.html
+# Clickable element that is not a control on everything.html
 
 **Type:** Bug
 
