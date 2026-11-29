@@ -25,3 +25,21 @@ describe("CI", () => {
     expect(install).toBeLessThan(runs.indexOf("npm run smoke"));
   });
 });
+
+describe("CI on Windows", () => {
+  const job = workflow.slice(workflow.indexOf("  toolkit-windows:"));
+
+  it("runs the ToolKit tests on a Windows runner, with their own config and no browser", () => {
+    expect(workflow).toContain("  toolkit-windows:");
+    expect(job).toContain("runs-on: windows-latest");
+    expect(job).toContain("run: npx vitest run --config vitest.toolkit.config.ts\n");
+    expect(job).not.toContain("playwright-core@");
+  });
+
+  it("reads the execution policy as blocked under Restricted, from a cmd step", () => {
+    const step = job.slice(job.indexOf("The execution policy, read as blocked"));
+    expect(step).toContain("shell: cmd");
+    expect(step).toContain("A11Y_GENIE_POLICY_TEST: Restricted");
+    expect(step).toContain("test/toolkit/policy-real.test.ts");
+  });
+});

@@ -44,28 +44,37 @@ function sentenceOf(stdout: string, stderr: string): string {
 }
 
 /**
- * A value bound to its parameter as one token, `-Title:<value>`. Given as the next token instead, a value that is
- * itself `-Probe`, `--` or `-x: y` would be read by PowerShell as a parameter. An empty value goes as its own
- * token, since `-Title:` alone would take the next token as its value.
+ * A value bound to its parameter as one token, `-Type:Bug`. Given as the next token instead, a value that is
+ * itself `-Probe`, `--` or `-x: y` would be read by PowerShell as a parameter.
  */
 export function bound(name: string, value: string): string[] {
   return value === "" ? [`-${name}`, ""] : [`-${name}:${value}`];
+}
+
+/**
+ * A text value for the hand-off: `x`, then the base64 of its UTF-8 bytes. PowerShell's parser never reads it, so a
+ * value such as `$true`, `-Probe`, a quote or a newline reaches ToolKit as written (#252), in pwsh 7 and in Windows
+ * PowerShell 5.1 alike; the `x` keeps an empty value a token of its own.
+ */
+export function encoded(value: string): string {
+  return `x${Buffer.from(value, "utf8").toString("base64")}`;
 }
 
 /** Files one card. `found` is the probe's answer; `space` is `--toolkit-space`, when it was given. */
 export function fileCard(
   found: Extract<ToolkitState, { state: "found" }>,
   card: { title: string; type: "Bug" | "Task"; body: string },
-  options: { env: NodeJS.ProcessEnv; space?: string; timeoutMs?: number },
+  options: { env: NodeJS.ProcessEnv; space?: string; timeoutMs?: number; moduleRoot?: string },
 ): FileResult {
   const args = [
     "-File",
     HANDOFF,
     "-Prefix",
     found.prefix,
-    ...bound("Title", card.title),
+    ...(options.moduleRoot === undefined ? [] : ["-ModuleRoot", options.moduleRoot]),
+    ...bound("TitleBase64", encoded(card.title)),
     ...bound("Type", card.type),
-    ...bound("Description", card.body),
+    ...bound("DescriptionBase64", encoded(card.body)),
   ];
   const result = runShell(
     found.shell,

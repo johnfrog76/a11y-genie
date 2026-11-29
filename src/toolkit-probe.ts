@@ -74,6 +74,8 @@ export interface ProbeOptions {
   platform?: NodeJS.Platform;
   /** Only for tests: a shorter limit than PROBE_TIMEOUT_MS. */
   timeoutMs?: number;
+  /** Only for tests: the one folder ToolKit is loaded from, set inside the child shell (handoff.ps1 -ModuleRoot). */
+  moduleRoot?: string;
 }
 
 /** The first of `SHELLS` on the PATH, as an executable file; undefined when there is none. */
@@ -172,7 +174,14 @@ export function probeToolkit(options: ProbeOptions): ToolkitState {
   const prefix = options.prefix ?? DEFAULT_PREFIX;
   const result = runShell(
     shell,
-    ["-File", HANDOFF, "-Probe", "-Prefix", prefix],
+    [
+      "-File",
+      HANDOFF,
+      "-Probe",
+      "-Prefix",
+      prefix,
+      ...(options.moduleRoot === undefined ? [] : ["-ModuleRoot", options.moduleRoot]),
+    ],
     options.env,
     options.timeoutMs ?? PROBE_TIMEOUT_MS,
     options.space,
