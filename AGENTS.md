@@ -57,6 +57,9 @@ Run all five before you ask for a review. CI runs the same five in that order, o
   `src/baseline.ts` reads an earlier `scan.json` as untrusted input, checked with `src/json-schema.ts`.
 - `src/plain.ts` holds each finding's plain words and fix, by rule, and each WCAG criterion's name in plain words;
   docs/ARCHITECTURE.md (*Plain words*) says how to add a rule's words.
+- `src/report-command.ts` is `a11y-genie report`, which writes `report.md` and `report.html` again from a stored
+  `scan.json`; `scanToRead` in `src/baseline.ts` finds the scan `cards` and `report` read: `<scan>`, `--site`, or
+  the only site.
 - `src/rules-command.ts` is `a11y-genie rules`; `src/genie-rules.ts` is the registry of the product's own
   `genie/*` rules, which each check registers itself in.
 - `toolkit/handoff.ps1` is the package's one PowerShell file, and `src/toolkit-probe.ts` runs it to look for ToolKit
@@ -84,7 +87,7 @@ Run all five before you ask for a review. CI runs the same five in that order, o
   Only `test/browser/launch.test.ts`'s Chrome tests start the installed Chrome, and only with `A11Y_GENIE_TEST_CHROME=1`.
   `test/helpers/built-cli.ts` names `dist/cli.js` for every test that spawns it, and stops the file with "run
   `npm run build` first" when it is missing.
-- `test/fixtures/site/` holds the fixture pages, each with a comment naming the axe-core rule that must fire. `test/fixtures/axe/` holds axe-core results recorded from those pages, for tests with no browser. `test/fixtures/loop/` is the fix loop's trial site: one page with exactly three named bugs (`test/browser/loop-site.test.ts`). `test/goldens/` holds the committed `scan.json`, `report.md` and `report.html` of the first fixture pages (the four first, and `no-landmarks`), and a `check` report made from them; `UPDATE_GOLDENS=1 npm test` rewrites them, and you review the diff. `test/helpers/` holds the loopback fixture server, the no-network guard for Node, and `guardContext()`, its browser-side half; `test/setup/` installs the guard for every test file.
+- `test/fixtures/site/` holds the fixture pages, each with a comment naming the axe-core rule that must fire. `test/fixtures/axe/` holds axe-core results recorded from those pages, for tests with no browser. `test/fixtures/loop/` is the fix loop's trial site: one page with exactly three named bugs (`test/browser/loop-site.test.ts`). `test/goldens/` holds the committed `scan.json`, `report.md` and `report.html` of the first fixture pages (the four first, `no-landmarks`, `states`, and `everything`, one of each kind of result), and a `check` report made from them; `UPDATE_GOLDENS=1 npm test` rewrites them, and you review the diff. `test/helpers/` holds the loopback fixture server, the no-network guard for Node, and `guardContext()`, its browser-side half; `test/setup/` installs the guard for every test file.
 - `src/exit-codes.ts` names the exit codes, `src/out-folder.ts` checks `--out`, and `src/interrupt.ts` handles
   Ctrl-C, SIGTERM and SIGHUP. `docs/EXIT-CODES.md` lists the exit codes and every refusal's words.
 - `src/steps.ts` parses the step grammar of `--states`, `--flow` and the config file into typed steps, and refuses
