@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runScan } from "../../src/run-scan.js";
+import { withBrowser } from "../../src/browser.js";
+import { scanPage } from "../../src/axe.js";
 import { SCANS_DIR_ENV } from "../../src/scans-folder.js";
 import { buildSite, DECK_PAGE } from "../../scripts/build-site.js";
 import { testBrowserIsInstalled, guardContext } from "../helpers/browser-guard.js";
@@ -53,6 +55,24 @@ describe.skipIf(!hasBrowser)("the project's page (skipped where the test browser
       .map((f: { rule: { id: string } }) => f.rule.id);
     expect(worst).toEqual([]);
     expect(neverClaimViolations(result.stdout)).toEqual([]);
+  });
+
+  // The command scans at desktop size. At a phone's width the code samples scroll sideways, which only there
+  // makes axe-core's scrollable-region-focusable apply, so the page is scanned at that width too.
+  it("has no critical or serious finding at a phone's width either", async () => {
+    const worst = await withBrowser(TEST_CHANNEL, async (browser) => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const attempted = await guardContext(context, server.origin);
+      const page = await context.newPage();
+      await page.goto(server.url("index.html"));
+      const scan = await scanPage(page);
+      await context.close();
+      expect(attempted).toEqual([]);
+      return scan.findings
+        .filter((f) => f.impact === "critical" || f.impact === "serious")
+        .map((f) => f.rule.id);
+    });
+    expect(worst).toEqual([]);
   });
 
   it("asks for nothing from anywhere but its own origin", async () => {

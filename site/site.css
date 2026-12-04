@@ -580,8 +580,10 @@ main:focus {
   border-radius: 10px;
   font-size: 0.88rem;
   line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* Code keeps its lines whole and scrolls sideways on a narrow screen. The <pre> takes tabindex="0", so a
+     keyboard can reach it and scroll it. */
+  white-space: pre;
+  overflow-x: auto;
 }
 
 /* The sample names bugs, so it takes the deck's bug-ink down its edge. */
