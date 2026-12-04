@@ -8,6 +8,7 @@ import { processesIn } from "../helpers/processes-in.js";
 import { channelArgs } from "../helpers/test-browser.js";
 import { testBrowserIsInstalled } from "../helpers/browser-guard.js";
 import { startFixtureServer, type FixtureServer } from "../helpers/fixture-server.js";
+import { edgeInstalled } from "../helpers/edge-installed.js";
 import { builtCli } from "../helpers/built-cli.js";
 
 // Each a11y-genie process makes a temp folder of its own and removes it when it ends (src/private-temp.ts).
@@ -67,9 +68,10 @@ describe("the private temp folder", () => {
   });
 
   it("a missing browser, a refusal, leaves nothing in the shared temp folder (skipped where Edge is installed)", async (ctx) => {
+    if (edgeInstalled()) ctx.skip();
     const shared = folder();
     const result = await start(MISSING, shared, folder()).done;
-    if (result.status !== 2) ctx.skip();
+    expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/Microsoft Edge was not found/);
     expect(readdirSync(shared)).toEqual([]);
   });
@@ -197,10 +199,9 @@ describe.skipIf(!hasBrowser)("a run with a browser (skipped where the test brows
     expect(left[0]).toMatch(/^a11y-genie-/);
   });
 
-  it("a scan never fails to launch while missing-browser launches run beside it (20 rounds)", async (ctx) => {
+  it("a scan never fails to launch while missing-browser launches run beside it (20 rounds) (skipped where Edge is installed)", async (ctx) => {
+    if (edgeInstalled()) ctx.skip();
     const shared = folder();
-    const probe = await start(MISSING, shared, folder()).done;
-    if (probe.status !== 2) ctx.skip();
     let running = true;
     const loops = [0, 1, 2].map(async () => {
       while (running) {
