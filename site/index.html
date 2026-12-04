@@ -130,16 +130,24 @@
 
         <section class="lp-quick" id="try" aria-labelledby="lp-quick">
           <h2 id="lp-quick">Quick start</h2>
-          <pre class="lp-code"><code data-sample="try">npx a11y-genie scan &lt;url&gt;</code></pre>
           <p>
-            You need Node 24 or newer and Chrome. With no Chrome, it says so and downloads Playwright's
-            Chromium once, about 200 MB; <code>--no-download</code> refuses instead. It writes
-            <code>scan.json</code> and <code>report.md</code> to a scans folder of your own, never into the
-            folder you run it from, and exits 1 when it found something.
+            A11y Genie is not on npm yet, so
+            <a href="https://github.com/johnfrog76/a11y-genie#quick-start">build it from a clone</a>. You need
+            Git and Node 24 or newer.
+          </p>
+          <pre class="lp-code"><code data-sample="try">git clone https://github.com/johnfrog76/a11y-genie.git
+cd a11y-genie
+npm ci &amp;&amp; npm run build &amp;&amp; npm link
+a11y-genie scan http://localhost:5173/</code></pre>
+          <p>
+            <code>npm link</code> puts the <code>a11y-genie</code> command on your path.
+            <code>npm unlink -g a11y-genie</code> takes it off again.
           </p>
           <p>
-            It isn't on npm yet. Until it is,
-            <a href="https://github.com/johnfrog76/a11y-genie#quick-start">build it from a clone</a>.
+            You also need Chrome. With no Chrome, it says so and downloads Playwright's Chromium once, about
+            200 MB; <code>--no-download</code> refuses instead. It writes <code>scan.json</code> and
+            <code>report.md</code> to a scans folder of your own, never into the folder you run it from, and
+            exits 1 when it found something.
           </p>
         </section>
       </main>
