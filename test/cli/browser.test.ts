@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { NO_BROWSER_ENV } from "../../src/browser.js";
+import { edgeInstalled } from "../helpers/edge-installed.js";
 import { builtCli } from "../helpers/built-cli.js";
 
 // Runs the built command (npm test builds first), as a person would.
@@ -82,8 +83,8 @@ describe("a11y-genie scan, the browser", () => {
   });
 
   it("a browser that is really missing is refused the same way (skipped where Edge is installed)", (ctx) => {
+    if (edgeInstalled()) ctx.skip();
     const result = run(["scan", PAGE, "--browser-channel", "msedge"]);
-    if (result.status !== 2) ctx.skip();
     expect(result.status).toBe(2);
     const err = lines(result.stderr);
     expect(err).toHaveLength(2);
