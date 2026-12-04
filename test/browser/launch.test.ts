@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import { describe, expect, it } from "vitest";
 import { isNotInstalledError, withBrowser } from "../../src/browser.js";
+import { edgeInstalled } from "../helpers/edge-installed.js";
 import { chromeOptedIn } from "../helpers/test-browser.js";
 import { Refusal } from "../../src/refusal.js";
 
@@ -80,24 +81,6 @@ describe.skipIf(!hasChrome)(
     });
   },
 );
-
-/**
- * Whether Microsoft Edge is installed where playwright-core looks for its `msedge` channel (checked at 1.65.1). The
- * test below launches `msedge` expecting none, so where there is one it is skipped before it starts: a test never
- * starts a branded browser (GitHub's Ubuntu runners have Edge, which also fails to start there headless).
- */
-function edgeInstalled(): boolean {
-  if (process.platform === "darwin")
-    return existsSync("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge");
-  if (process.platform === "linux") return existsSync("/opt/microsoft/msedge/msedge");
-  if (process.platform === "win32") {
-    return ["LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)"].some((name) => {
-      const base = process.env[name];
-      return base !== undefined && existsSync(join(base, "Microsoft", "Edge", "Application", "msedge.exe"));
-    });
-  }
-  return false;
-}
 
 describe("a browser that is not installed", () => {
   it("leaves no profile or artifacts folder behind (skipped where Edge is installed)", async (ctx) => {
