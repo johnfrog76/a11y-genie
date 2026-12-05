@@ -766,11 +766,19 @@ transition, and reads the page's value, with no animation left, after each kind 
 other `finish` event fires; setting a paused CSS animation or
 transition to its end does queue its `animationend` or `transitionend`, so the guard (`src/focus-guard.ts`)
 also stops those two kinds of event, and `animationstart`, `animationiteration`, `animationcancel`,
-`transitionrun`, `transitionstart` and `transitioncancel`, for the animations the check named (it names them, with the guard, before it sets any of them to its end, so no
-event can be dispatched in between, and holds only those), until three frames have been
+`transitionrun`, `transitionstart` and `transitioncancel`, of the animations the check holds, until three frames have been
 drawn after they are put back (the browser dispatches animation events in the step that opens a frame, before that
 frame's `requestAnimationFrame` callbacks, so the wait follows frames and not a clock; only a page that draws no
-frames, such as a hidden one, ends it at a ten-second cap); the page's other animations' events pass. The styles of the focused and the
+frames, such as a hidden one, ends it at a ten-second cap); the page's other animations' events pass. The guard
+stops them by the animation, not by its name (issue 193). The check first reads which animations are running;
+then the guard keeps, in its own world and in one step with the names it is told, the animations running under
+those names (`capture` in `src/focus-guard.ts`; it must come before the hold, because an animation paused at its end
+is no longer listed by `getAnimations()`); then the check holds only animations its read saw. Each of those was
+running before the guard kept its own, pending or not, so the guard knows every animation the check holds. From then
+on the guard stops an event only when it comes from one of those, matched by its element, pseudo-element and name.
+One the page starts after the read is left to run, and a transition the page starts on another element while the
+page is held, even on the same property, is heard whole (a test starts one on a box beside a held 10 s ring, and the
+page hears its run, start and end). The styles of the focused and the
 unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,
@@ -789,7 +797,7 @@ transitions off, so the blur and the refocus start none; the sheet is taken away
 are worked out, so taking it away starts nothing either. Turning transitions off does not stop one that is already
 running from being cancelled: the blur changes the focus style under the ring's own transition, and the browser
 cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
-with the guard, every animation and transition that is running, and the guard holds their events through the
+with the guard, every animation and transition that is running, and the guard keeps them and holds their events through the
 blur, the unfocused screenshot and the refocus, until three frames have been drawn after focus is back (`keep` and
 `release` in `src/focus-guard.ts`). The page hears no transition event of the check's making
 (`focus-transitioning.html`, whose ring comes in by a 10 s transition and which writes down, in order, every focus

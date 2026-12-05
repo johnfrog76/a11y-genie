@@ -203,6 +203,14 @@ const REFOCUS = `function () {
 }`;
 
 /**
+ * The reader world's own global under which the first read of a hold keeps the animations it saw running. The
+ * guard keeps the animations running under their names after that read (src/focus-guard.ts), and the hold that
+ * follows holds only animations that read saw: each was running before the guard kept its own, pending or not, so
+ * the guard knows every one the check holds. One the page starts after the read is left to run, and its events pass.
+ */
+const SEEN = "__a11yGenieSeen";
+
+/**
  * Shared by the witness's functions: every root to look in, the top document first, then each open shadow root
  * and each same-origin frame's document, however deep (capped), since a document's `getAnimations()` does not
  * reach into shadow roots (checked at Chrome 158).
@@ -237,6 +245,8 @@ const WITNESS_ROOTS = `
 const STILL = `function (only) {
   const held = globalThis.${HELD};
   const kept = held ? held.paused : [];
+  if (only === null) globalThis.${SEEN} = new Set();
+  const seen = globalThis.${SEEN} || new Set();
   // Every open shadow root and same-origin frame, since a document's getAnimations() does not reach into shadow
   // roots: an animation beside the element would otherwise run on between the two screenshots.
   ${WITNESS_ROOTS}
@@ -255,10 +265,10 @@ const STILL = `function (only) {
       try {
         if (animation.playState !== "running") continue;
         const name = animation.animationName ?? animation.transitionProperty ?? "";
-        // Asked with no names: only reads which are running. Asked with names: holds just those, which the
-        // guard was told to listen for before this call, so none of their events can slip past it.
-        if (only === null) { kept.push({ name }); continue; }
-        if (!only.includes(name)) continue;
+        // Asked with no names: only reads which are running, and keeps them. Asked with names: holds just those it
+        // read, which the guard kept before this call, so none of their events can slip past it.
+        if (only === null) { seen.add(animation); kept.push({ name }); continue; }
+        if (!only.includes(name) || !seen.has(animation)) continue;
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
         const time = animation.currentTime;
         const rate = animation.playbackRate;
@@ -364,6 +374,8 @@ const WITNESS_STILL = `function (only) {
   if (!globalThis.${WITNESS}) globalThis.${WITNESS} = { scrolls: 0, paused: [], sheets: [], heard: new WeakSet() };
   const witness = globalThis.${WITNESS};
   const names = [];
+  if (only === null) globalThis.${SEEN} = new Set();
+  const seen = globalThis.${SEEN} || new Set();
   for (const root of roots) {
     let animations = [];
     try { animations = root.getAnimations(); } catch (e) { animations = []; }
@@ -371,8 +383,8 @@ const WITNESS_STILL = `function (only) {
       try {
         if (animation.playState !== "running") continue;
         const name = animation.animationName ?? animation.transitionProperty ?? "";
-        if (only === null) { names.push(name); continue; }
-        if (!only.includes(name)) continue;
+        if (only === null) { seen.add(animation); names.push(name); continue; }
+        if (!only.includes(name) || !seen.has(animation)) continue;
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
         const time = animation.currentTime;
         const rate = animation.playbackRate;
