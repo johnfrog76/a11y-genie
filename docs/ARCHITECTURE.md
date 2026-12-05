@@ -123,7 +123,11 @@ Closing the browser makes whatever the scan was waiting on fail (`page.evaluate:
 has been closed`), often before the browser has finished closing, so that failure reaches the command's catch
 before the exit. `interrupting()` says a signal is being handled, and `reportFailure()` (src/refusal.ts), which the
 catch calls, then prints nothing and sets no exit code (`test/cli/interrupt-failure.test.ts`, with a cleanup that
-makes the wait fail every time).
+makes the wait fail every time). Closing the browser can also end a page's load with no failure the run takes as one:
+the load reads as aborted, the page as *not scanned*, and the run goes on to write its scan folder and print its lines
+before the exit (issue 301). `writeScan()` (src/scan-command.ts), which `scan`, `check` and `narrate` call before they
+print their lines, calls `stopIfInterrupted()` first, which throws once a signal is being handled, so the run writes
+nothing and prints nothing (`test/cli/interrupt-failure.test.ts`, with a cleanup that lets the wait end normally).
 
 ### A browser that is not installed
 

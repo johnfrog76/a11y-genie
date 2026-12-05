@@ -35,6 +35,7 @@ import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
 import { planScan, type ScanPlan } from "./scan-plan.js";
 import { originOf, type RecordFinding, scanJson, type ScanRecord, wasRedirected } from "./scan-record.js";
+import { stopIfInterrupted } from "./interrupt.js";
 import { defaultScansDir, writeScanFile, writeScanFolder } from "./scans-folder.js";
 
 const SERVE_HINT =
@@ -280,10 +281,13 @@ function refuseUnwritable(error: unknown, where: string): never {
 
 /**
  * Writes the scan folder, whole or not at all: `scan.json`, `report.md` and `report.html` unless `--format` leaves them
- * out, and the narration. A write that fails part way leaves nothing (src/scans-folder.ts) and is refused. `write` writes one
- * file; tests pass one that fails.
+ * out, and the narration. A write that fails part way leaves nothing (src/scans-folder.ts) and is refused. Once a signal
+ * is being handled it writes nothing and throws (src/interrupt.ts), so scan, check and narrate, which each print their
+ * lines only after it, print nothing either. `write` writes one file; tests pass one that fails.
  */
 export function writeScan(prepared: PreparedScan, record: ScanRecord, write = writeScanFile): string {
+  // After Ctrl-C or a kill, the run's last page may read *not scanned* only because the browser was closed: write nothing.
+  stopIfInterrupted();
   try {
     return writeScanFolder(prepared.root, record.target.origin, record.startedAt, (folder) => {
       // scan.json is the record every other file is made from, so it is always written.
