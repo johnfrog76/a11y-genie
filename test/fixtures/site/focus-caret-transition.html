@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  Fixture: two text fields that transition every property (transition: all) and a ring on focus, on a page that writes
+  down every transition event it hears, with its property. The screenshot style hides the caret by changing
+  caret-color; the page must hear no transition of that change, in either screenshot.
+  Must fire:     nothing: the ring is seen
+  Must not fire: genie/focus-visible; any axe-core rule
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fields that transition every property</title>
+    <style>
+      input { transition: all 1s linear; outline: none; }
+      input:focus { outline: 3px solid #000000; outline-offset: 2px; }
+    </style>
+    <script>
+      const heard = [];
+      for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+        window.addEventListener(type, (event) => heard.push(type + " " + event.target.id + " " + event.propertyName), true);
+      }
+      window.report = () => new Promise((done) => setTimeout(() => done(JSON.stringify(heard)), 1500));
+    </script>
+  </head>
+  <body style="background: #ffffff; color: #000000">
+    <main>
+      <h1>Fields that transition every property</h1>
+      <p><label>Name <input id="name" type="text" value="Ada" /></label></p>
+      <p><label>Town <input id="town" type="text" value="Leeds" /></label></p>
+    </main>
+  </body>
+</html>

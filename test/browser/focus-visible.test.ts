@@ -413,6 +413,30 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     });
   });
 
+  // Issue 305: the check turned transitions off on the whole page for each screenshot, and from its blur until its
+  // refocus, so a change the page made then ran no transition. Now transitions are off only on the focused element
+  // during a screenshot, and on the whole page only within the one call that blurs or refocuses.
+  it("focus-beside-changing.html: a change the page makes while the check runs runs its transition", async () => {
+    const { report, finding } = await scan("focus-beside-changing.html", [
+      "wcag2a",
+      "best-practice",
+      "wcag2aa",
+    ]);
+    expect(finding).toBeUndefined();
+    const counts = JSON.parse(report ?? "{}") as { changed: number; ran: number };
+    // The check runs long enough for the page to change the box several times.
+    expect(counts.changed).toBeGreaterThanOrEqual(5);
+    // Each change runs a transition. One can be missed: the guard cannot always tell a 20 ms transition the page
+    // starts on the box from one of the box's own the check holds (docs/ARCHITECTURE.md).
+    expect(counts.ran, JSON.stringify(counts)).toBeGreaterThanOrEqual(counts.changed - 1);
+  }, 60_000);
+
+  it("focus-caret-transition.html: hiding the caret for a screenshot starts no transition, on fields that transition every property", async () => {
+    const heard = (s: Scanned) => JSON.parse(s.report ?? "[]") as string[];
+    const withScan = await scan("focus-caret-transition.html", ["wcag2a", "best-practice", "wcag2aa"]);
+    expect(withScan.finding).toBeUndefined();
+    expect(heard(withScan).filter((event) => event.endsWith(" caret-color"))).toEqual([]);
+  }, 60_000);
   // A short transition the page starts on the element whose transition the check holds can run and end within one
   // frame: by the time its run is dispatched it is gone from getAnimations(), and the guard took the run for the held
   // transition's. A held transition was running before it was held, so it cannot fire a run: every run is heard now.
