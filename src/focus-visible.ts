@@ -203,27 +203,18 @@ const REFOCUS = `function () {
 }`;
 
 /**
+ * The reader world's own global under which the first read of a hold keeps the animations it saw running. The
+ * guard keeps the animations running under their names after that read (src/focus-guard.ts), and the hold that
+ * follows holds only animations that read saw: each was running before the guard kept its own, pending or not, so
+ * the guard knows every one the check holds. One the page starts after the read is left to run, and its events pass.
+ */
+const SEEN = "__a11yGenieSeen";
+
+/**
  * Shared by the witness's functions: every root to look in, the top document first, then each open shadow root
  * and each same-origin frame's document, however deep (capped), since a document's `getAnimations()` does not
  * reach into shadow roots (checked at Chrome 158).
  */
-/**
- * Whether an animation may have started after `since`, the time the guard kept the animations it stops the events
- * of (src/focus-guard.ts): one with a later start time, or one not started yet (pending, with no start time, which
- * a frame resolves). The page started it since, the guard does not know it, and the check leaves it alone, so the
- * page hears its events.
- */
-const STARTED_AFTER = `
-  const startedAfter = (animation, root, since) => {
-    try {
-      if (typeof since !== "number") return false;
-      if (animation.startTime === null) return true;
-      const view = (root.ownerDocument || root).defaultView;
-      return view.performance.timeOrigin + Number(animation.startTime) > since;
-    } catch (e) { return false; }
-  };
-`;
-
 const WITNESS_ROOTS = `
   const roots = [document];
   for (let i = 0; i < roots.length && i < 500; i++) {
@@ -251,10 +242,11 @@ const WITNESS_ROOTS = `
  * finite ones for good and cancels an infinite one back to the element's style without it, which hides a
  * pulsing ring (V4).
  */
-const STILL = `function (only, since) {
-  ${STARTED_AFTER}
+const STILL = `function (only) {
   const held = globalThis.${HELD};
   const kept = held ? held.paused : [];
+  if (only === null) globalThis.${SEEN} = new Set();
+  const seen = globalThis.${SEEN} || new Set();
   // Every open shadow root and same-origin frame, since a document's getAnimations() does not reach into shadow
   // roots: an animation beside the element would otherwise run on between the two screenshots.
   ${WITNESS_ROOTS}
@@ -273,11 +265,10 @@ const STILL = `function (only, since) {
       try {
         if (animation.playState !== "running") continue;
         const name = animation.animationName ?? animation.transitionProperty ?? "";
-        // Asked with no names: only reads which are running. Asked with names: holds just those, which the
-        // guard was told to listen for before this call, so none of their events can slip past it.
-        if (only === null) { kept.push({ name }); continue; }
-        if (!only.includes(name)) continue;
-        if (startedAfter(animation, doc, since)) continue;
+        // Asked with no names: only reads which are running, and keeps them. Asked with names: holds just those it
+        // read, which the guard kept before this call, so none of their events can slip past it.
+        if (only === null) { seen.add(animation); kept.push({ name }); continue; }
+        if (!only.includes(name) || !seen.has(animation)) continue;
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
         const time = animation.currentTime;
         const rate = animation.playbackRate;
@@ -375,12 +366,13 @@ export const SCROLL_MARK = `function () {
  * transitions off is adopted, as a constructed style sheet, in each of those roots, which the page's observers do
  * not hear. `WITNESS_RESUME` puts all of it back.
  */
-const WITNESS_STILL = `function (only, since) {
-  ${STARTED_AFTER}
+const WITNESS_STILL = `function (only) {
   ${WITNESS_ROOTS}
   if (!globalThis.${WITNESS}) globalThis.${WITNESS} = { scrolls: 0, paused: [], sheets: [], heard: new WeakSet() };
   const witness = globalThis.${WITNESS};
   const names = [];
+  if (only === null) globalThis.${SEEN} = new Set();
+  const seen = globalThis.${SEEN} || new Set();
   for (const root of roots) {
     let animations = [];
     try { animations = root.getAnimations(); } catch (e) { animations = []; }
@@ -388,9 +380,8 @@ const WITNESS_STILL = `function (only, since) {
       try {
         if (animation.playState !== "running") continue;
         const name = animation.animationName ?? animation.transitionProperty ?? "";
-        if (only === null) { names.push(name); continue; }
-        if (!only.includes(name)) continue;
-        if (startedAfter(animation, root, since)) continue;
+        if (only === null) { seen.add(animation); names.push(name); continue; }
+        if (!only.includes(name) || !seen.has(animation)) continue;
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
         const time = animation.currentTime;
         const rate = animation.playbackRate;
@@ -674,10 +665,10 @@ export class FocusVisibleCheck {
   ): Promise<Buffer> {
     const running = await this.reader.call(WITNESS_STILL, null);
     const names = Array.isArray(running) ? running.filter((n): n is string => typeof n === "string") : [];
-    const since = await this.guard.still(names);
+    await this.guard.still(names);
     try {
       // Inside the try: whatever fails after the guard was told, the finally puts the page back and settles it.
-      await this.reader.call(WITNESS_STILL, names, since);
+      await this.reader.call(WITNESS_STILL, names);
       // Straight from the DevTools Protocol, encoded for speed: the witness is taken before every press, and
       // Playwright's own screenshot costs several times more. Transitions and the caret are held by WITNESS_STILL.
       const view = await this.reader.call(VIEW);
@@ -792,10 +783,10 @@ export class FocusVisibleCheck {
         // ones held; they are let through again once they have been put back and the browser has caught up.
         const running = await this.reader.call(STILL, null);
         const names = Array.isArray(running) ? running.filter((n): n is string => typeof n === "string") : [];
-        const since = await this.guard.still(names);
+        await this.guard.still(names);
         try {
           // Inside the try: whatever fails after the guard was told, the finally puts the page back and settles it.
-          await this.reader.call(STILL, names, since);
+          await this.reader.call(STILL, names);
           // `caret: "initial"`: Playwright's own caret hiding writes a style attribute on every field and leaves
           // it behind, empty; the caret is hidden by `NO_TRANSITIONS` instead.
           const png = await this.page.screenshot({

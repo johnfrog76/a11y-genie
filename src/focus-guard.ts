@@ -44,8 +44,9 @@ const ANIMATION_EVENTS = [
  * Animation events are stopped by the animation they come from (issue #193). The check names what it is about to
  * hold, and `capture` keeps, in this world, the animations running under those names, before the check holds any
  * of them: one paused at its end is no longer listed by `getAnimations()`. From then on (`exact`), an event is
- * stopped only when it is theirs, and a transition the page starts afresh, on any element and under any name, is
- * heard as without the check. The check holds only animations with a start time before `capture` (src/focus-visible.ts).
+ * stopped only when it is theirs, and the events of a transition the page starts on another element, under any
+ * name, pass as without the check. The check holds only animations it saw running before `capture`
+ * (src/focus-visible.ts).
  */
 const SOURCE = `(() => {
   if (globalThis.${STATE}) return;
@@ -80,7 +81,6 @@ const SOURCE = `(() => {
     }
     state[which] = kept;
     state.exact = true;
-    return performance.timeOrigin + performance.now();
   };
   const sameSource = (event, animation) => {
     const effect = animation.effect;
@@ -230,19 +230,17 @@ export class FocusGuard {
   /**
    * Names the animations and transitions (by `animationName` and `propertyName`) whose events the page must not
    * hear while the check holds them still: until `settle`. An empty list names none. The names `keep` holds stay
-   * held beside them. In the same step, keeps the animations running under them, and returns when, in the page's
-   * time (`performance.timeOrigin` plus `performance.now()`), it did: the check holds none that started after.
+   * held beside them. In the same step, keeps the animations running under them: the check then holds only
+   * animations it saw running before this call (src/focus-visible.ts), so every one it holds is kept here.
    */
-  async still(names: readonly string[]): Promise<number> {
+  async still(names: readonly string[]): Promise<void> {
     this.named = names.length > 0;
     // In one step in each document: the names, and the animations running under them, kept before any is held.
-    const times = await this.everywhere(
+    await this.everywhere(
       `globalThis.${STATE}.names = ${JSON.stringify([...names, ...this.kept])}; ` +
         `globalThis.${STATE}.capture("still", ${JSON.stringify(names)})`,
       false,
     );
-    // The earliest: the check then holds no animation started after any document kept its own.
-    return times.length > 0 ? Math.min(...times) : 0;
   }
 
   /**
@@ -303,17 +301,11 @@ export class FocusGuard {
     await this.names(this.kept, true);
   }
 
-  /** Runs `expression` in every document's guard, and returns the numbers it gave back. */
-  private async everywhere(expression: string, awaitPromise: boolean): Promise<number[]> {
-    const numbers: number[] = [];
+  private async everywhere(expression: string, awaitPromise: boolean): Promise<void> {
     for (const contextId of [...this.contexts]) {
       await this.session
-        .send("Runtime.evaluate", { expression, contextId, awaitPromise, returnByValue: true })
-        .then(({ result }) => {
-          if (typeof result.value === "number") numbers.push(result.value);
-        })
+        .send("Runtime.evaluate", { expression, contextId, awaitPromise })
         .catch(() => this.contexts.delete(contextId));
     }
-    return numbers;
   }
 }

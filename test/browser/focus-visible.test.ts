@@ -341,11 +341,14 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
         document.getElementById("ring").classList.add("on");
         await new Promise((done) => setTimeout(done, 100));
       })()`);
-      // The check's own hold, as it runs it: the guard keeps what runs, then the ring is set to its end.
-      const since = await guard.still(["outline-color"]);
-      await tab.evaluate(`(async () => {
+      // The check's own hold, as it runs it: it reads what runs, the guard keeps those, then the ring is set to its end.
+      await tab.evaluate(`
         globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: document.getElementById("ring"), paused: [] };
-        (${STILL_FOR_TESTS})(["outline-color"], ${JSON.stringify(since)});
+        (${STILL_FOR_TESTS})(null);
+      `);
+      await guard.still(["outline-color"]);
+      await tab.evaluate(`(async () => {
+        (${STILL_FOR_TESTS})(["outline-color"]);
         // The page starts its own transition on the box while the ring is held, and it ends while it is held.
         const box = document.getElementById("box");
         box.getBoundingClientRect();
@@ -383,6 +386,7 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
         await new Promise((done) => setTimeout(done, 50));
         // The check's own hold and put-back, as it runs them, held past the animation's end.
         globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el, paused: [] };
+        (${STILL_FOR_TESTS})(null);
         (${STILL_FOR_TESTS})([""]);
         await new Promise((done) => setTimeout(done, 300));
         (${RESUME_FOR_TESTS})();

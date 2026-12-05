@@ -767,15 +767,15 @@ also stops those two kinds of event, and `animationstart`, `animationiteration`,
 drawn after they are put back (the browser dispatches animation events in the step that opens a frame, before that
 frame's `requestAnimationFrame` callbacks, so the wait follows frames and not a clock; only a page that draws no
 frames, such as a hidden one, ends it at a ten-second cap); the page's other animations' events pass. The guard
-stops them by the animation, not by its name (issue 193): before the check sets any animation to its end, the guard
-keeps, in its own world and in one step with the names it is told, the animations running under those names
-(`capture` in `src/focus-guard.ts`; it must come first, because an animation paused at its end is no longer listed
-by `getAnimations()`). From then on it stops an event only when it comes from one of those, matched by its element,
-pseudo-element and name. The check holds only animations whose start time is before the guard kept them; one the
-page started since, or one not started yet (it has no start time until the next frame), is left to run, and its
-events pass, so no animation the check holds is one the guard does not know. A transition the page starts while the page is held, even on the same element and
-property, is heard whole (a test starts one on a box beside a held 10 s ring, and the page hears its run, start and
-end). The styles of the focused and the
+stops them by the animation, not by its name (issue 193). The check first reads which animations are running;
+then the guard keeps, in its own world and in one step with the names it is told, the animations running under
+those names (`capture` in `src/focus-guard.ts`; it must come before the hold, because an animation paused at its end
+is no longer listed by `getAnimations()`); then the check holds only animations its read saw. Each of those was
+running before the guard kept its own, pending or not, so the guard knows every animation the check holds. From then
+on the guard stops an event only when it comes from one of those, matched by its element, pseudo-element and name.
+One the page starts after the read is left to run, and a transition the page starts on another element while the
+page is held, even on the same property, is heard whole (a test starts one on a box beside a held 10 s ring, and the
+page hears its run, start and end). The styles of the focused and the
 unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,
