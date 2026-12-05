@@ -298,3 +298,21 @@ describe("the page's links into the README", () => {
     expect(githubSlug("Work on it")).toBe("work-on-it");
   });
 });
+
+// The npx line returns with the first npm publish (#47), together with the README, and this test changes then.
+describe("the page's quick start", () => {
+  const sample = /<code data-sample="try">([\s\S]*?)<\/code>/.exec(source)?.[1] ?? "";
+
+  it("names no npx a11y-genie command", () => {
+    expect(source).not.toContain("npx a11y-genie");
+  });
+
+  it("shows the clone, build and link steps, then a scan", () => {
+    expect(sample.replaceAll("&amp;", "&").split("\n")).toEqual([
+      "git clone https://github.com/johnfrog76/a11y-genie.git",
+      "cd a11y-genie",
+      "npm ci && npm run build && npm link",
+      "a11y-genie scan http://localhost:5173/",
+    ]);
+  });
+});

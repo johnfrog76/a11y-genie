@@ -625,7 +625,12 @@ main:focus {
 }
 
 /* The command is the deck's readout: lamp-gold letters in a thin gold line. */
+/* The commands keep their lines whole and scroll sideways on a narrow screen, so no line breaks in the middle;
+   the <pre> takes tabindex="0", so a keyboard can reach it and scroll it. The report sample, prose, wraps. */
 .lp-quick .lp-code {
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
   background: var(--readout);
   border-color: rgba(242, 189, 69, 0.7);
   color: var(--lamp-gold-hi);
