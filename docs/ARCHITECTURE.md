@@ -840,8 +840,8 @@ the same trap with the check as without it (`trap.html`, `trap-stuck.html`, `wal
 of its stops are *needs review*. Focus is given back once a stop, after the second screenshot, or at the end when
 something failed before that; a failure after it (a screenshot that does not decode) is that stop's own *needs
 review*, and the walk's later stops are looked at as they would be. What the page can still notice: the screenshot style is a `style` element added and removed, and the witness's
-style is in `adoptedStyleSheets` while it shoots, and the focused element's transitions are off while either screenshot
-is taken.
+style is in `adoptedStyleSheets` while it shoots, and the element that has focus while a screenshot is taken has its
+transitions off.
 
 **The screenshots stay in memory.** Each pair is decoded in Node (`src/png.ts`, a small reader of Chrome's 8-bit
 RGB and RGBA PNGs, on Node's own zlib), compared, and dropped. No screenshot is written to disk, to `scan.json`
