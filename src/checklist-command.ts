@@ -5,10 +5,11 @@
  * after each page is finished, so an interrupted checklist keeps every page already answered and the next run offers
  * those answers back. When it finishes, it writes `report.md` and `report.html` again with the answers in them.
  *
- * With no terminal it takes the answers from `--answers <file>`, the same JSON it writes, and asks nothing; the file
- * replaces every answer already saved, and the run's last line says how many. Without
- * either it refuses. It needs no browser and no network. Exit 0, with Fails or without: a Fail is something a person
- * found, and it never changes a scan's exit. Exit 2: a refusal, and nothing is written.
+ * With no terminal it takes the answers from `--answers <file>`, the same JSON it writes, and asks nothing. As at a
+ * terminal, each page the file names takes the file's answers, all its earlier ones replaced, and every other page
+ * keeps its own; the run's last line says how many were replaced and kept. A file with no answers changes nothing.
+ * Without either it refuses. It needs no browser and no network. Exit 0, with Fails or without: a Fail is something
+ * a person found, and it never changes a scan's exit. Exit 2: a refusal, and nothing is written.
  */
 
 import { statSync } from "node:fs";
@@ -218,8 +219,8 @@ export async function checklistCommand(
   }
 
   let checklist: Checklist;
-  /** With --answers: the answers already saved that the file replaces, or "unreadable" for a file that did not read. */
-  let replaced: number | "unreadable" = 0;
+  /** With --answers: what the file did to the answers already saved, or "unreadable" for a file that did not read. */
+  let merged: Merged | "unreadable" | undefined;
   if (answersFile !== undefined) {
     const data = readChecklistJson(answersFile, "--answers", ANSWERS_HINT);
     if (data === undefined) {
@@ -228,13 +229,34 @@ export async function checklistCommand(
         ANSWERS_HINT,
       );
     }
-    checklist = parseChecklist(data, record, "--answers", ANSWERS_HINT, { sameScan: false, date: today() });
-    // The file replaces every answer already saved (#261); a saved file that does not read is replaced too.
+    const given = parseChecklist(data, record, "--answers", ANSWERS_HINT, { sameScan: false, date: today() });
+    // A file with no answers changes nothing: checklist.json is not touched, and the reports are not written again.
+    if (given.answers.length === 0) {
+      console.log("No answers in the file; nothing changed.");
+      return;
+    }
+    // As at a terminal (#261): each page the file names takes the file's answers, all its earlier ones replaced, and
+    // every other page keeps its own. A saved file that does not read is replaced whole: nothing can be kept from it.
+    let earlier: Checklist | undefined;
     try {
-      replaced = readChecklist(folder, record)?.answers.length ?? 0;
+      earlier = readChecklist(folder, record);
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      replaced = "unreadable";
+      merged = "unreadable";
+    }
+    if (merged === "unreadable") {
+      checklist = given;
+    } else {
+      const named = new Set(given.answers.map((a) => a.page));
+      const before = earlier?.answers ?? [];
+      const kept = before.filter((a) => !named.has(a.page));
+      checklist = { scan: given.scan, answers: inChecklistOrder([...kept, ...given.answers], record) };
+      merged = {
+        replaced: before.length - kept.length,
+        named: named.size,
+        kept: kept.length,
+        keptPages: new Set(kept.map((a) => a.page)).size,
+      };
     }
     writeChecklist(folder, checklist);
   } else {
@@ -263,11 +285,37 @@ export async function checklistCommand(
     "Each Fail is a finding in the reports and a card for a11y-genie cards; it never changes a scan's exit.",
   );
   console.log(printable(`Wrote ${CHECKLIST_FILE}, ${written.join(" and ")} in ${folder}.`));
-  if (replaced === "unreadable") {
+  if (merged === "unreadable") {
     console.log(`The file's answers replaced a ${CHECKLIST_FILE} that could not be read.`);
-  } else if (replaced > 0) {
-    console.log(
-      `The file's answers replaced ${replaced === 1 ? "1 earlier answer" : `${replaced} earlier answers`} saved in ${CHECKLIST_FILE}.`,
-    );
+  } else if (merged !== undefined) {
+    const line = mergedLine(merged);
+    if (line !== undefined) console.log(printable(line));
   }
+}
+
+/** What an --answers file did to the answers already saved. */
+interface Merged {
+  /** Earlier answers on the pages the file names, all replaced. */
+  replaced: number;
+  /** Pages the file names. */
+  named: number;
+  /** Earlier answers on the pages the file does not name, all kept. */
+  kept: number;
+  /** Pages with at least one kept answer. */
+  keptPages: number;
+}
+
+const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The run's last line after an --answers file, or undefined when there were no earlier answers. */
+function mergedLine(merged: Merged): string | undefined {
+  const replaced = `replaced ${counted(merged.replaced, "earlier answer", "earlier answers")} on the ${counted(merged.named, "page", "pages")} it names`;
+  if (merged.replaced > 0 && merged.kept > 0) {
+    return `The file's answers ${replaced}, and kept ${merged.kept} on ${counted(merged.keptPages, "other page", "other pages")}, in ${CHECKLIST_FILE}.`;
+  }
+  if (merged.replaced > 0) return `The file's answers ${replaced}, in ${CHECKLIST_FILE}.`;
+  if (merged.kept > 0) {
+    return `The file's answers kept ${counted(merged.kept, "earlier answer", "earlier answers")} on ${counted(merged.keptPages, "other page", "other pages")}, in ${CHECKLIST_FILE}.`;
+  }
+  return undefined;
 }
