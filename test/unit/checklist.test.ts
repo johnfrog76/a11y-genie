@@ -271,7 +271,7 @@ describe("a11y-genie checklist, asking", () => {
     expect(lines[0]).toBe("Checklist answers: 0 Pass, 1 Fail, 0 Not applicable, 21 Skip, 0 not asked yet.");
   });
 
-  it("with --answers, replaces every answer already saved and says how many, as its last line", async () => {
+  it("with --answers, replaces the answers of each page the file names, keeps every other page's, and says how many, as its last line", async () => {
     const record = twoPages();
     const answers = join(scanFolder(record), "answers.json");
     writeFileSync(
@@ -286,7 +286,7 @@ describe("a11y-genie checklist, asking", () => {
       return lines.at(-1) ?? "";
     };
 
-    // Two answers given earlier, one on a page the file does not name: both are gone.
+    // Two answers given earlier, one on the page the file names, which goes, and one on a page it does not, kept.
     const folder = scanFolder(record);
     const earlier: Checklist = {
       scan: record.startedAt,
@@ -297,10 +297,13 @@ describe("a11y-genie checklist, asking", () => {
     };
     writeFileSync(join(folder, "checklist.json"), checklistJson(earlier));
     expect(await lastLine(folder)).toBe(
-      "The file's answers replaced 2 earlier answers saved in checklist.json.",
+      "The file's answers replaced 1 earlier answer on the 1 page it names, and kept 1 on 1 other page, in checklist.json.",
     );
     const saved = JSON.parse(readFileSync(join(folder, "checklist.json"), "utf8")) as Checklist;
-    expect(saved.answers.map((a) => [a.page, a.item])).toEqual([["everything.html", "motion"]]);
+    expect(saved.answers.map((a) => [a.page, a.item])).toEqual([
+      ["everything.html", "motion"],
+      ["two.html", "motion"],
+    ]);
 
     // A saved file that does not read is replaced, and said so.
     const broken = scanFolder(record);
@@ -311,6 +314,128 @@ describe("a11y-genie checklist, asking", () => {
 
     // Nothing saved before: nothing replaced, and no line about it.
     expect(await lastLine(scanFolder(record))).toMatch(/^Wrote checklist\.json/);
+  });
+
+  describe("with --answers, what the file does to the answers already saved", () => {
+    const day = "2026-11-01";
+    const said = (page: string, item: string, answer: "pass" | "skip" = "pass") => ({
+      page,
+      item,
+      answer,
+      date: day,
+    });
+    const given = (page: string, item: string) => ({
+      page,
+      item,
+      answer: "not-applicable" as const,
+      date: "2026-12-01",
+    });
+
+    it.each([
+      {
+        row: "some pages",
+        earlier: [
+          said("everything.html", "focus-order"),
+          said("everything.html", "alt-text"),
+          said("two.html", "captions"),
+          said("two.html", "motion", "skip"),
+        ] as Checklist["answers"],
+        file: [given("everything.html", "motion")],
+        answers: [
+          given("everything.html", "motion"),
+          said("two.html", "captions"),
+          said("two.html", "motion", "skip"),
+        ],
+        line: "The file's answers replaced 2 earlier answers on the 1 page it names, and kept 2 on 1 other page, in checklist.json.",
+      },
+      {
+        row: "every page",
+        earlier: [
+          said("everything.html", "focus-order"),
+          said("everything.html", "alt-text"),
+          said("two.html", "captions"),
+        ] as Checklist["answers"],
+        file: [given("two.html", "focus-order"), given("everything.html", "motion")],
+        answers: [given("everything.html", "motion"), given("two.html", "focus-order")],
+        line: "The file's answers replaced 3 earlier answers on the 2 pages it names, in checklist.json.",
+      },
+      {
+        row: "a page, for fewer items than before",
+        earlier: [
+          said("everything.html", "focus-order"),
+          said("everything.html", "alt-text"),
+          said("everything.html", "motion"),
+          said("two.html", "captions"),
+        ] as Checklist["answers"],
+        file: [given("everything.html", "focus-order")],
+        answers: [given("everything.html", "focus-order"), said("two.html", "captions")],
+        line: "The file's answers replaced 3 earlier answers on the 1 page it names, and kept 1 on 1 other page, in checklist.json.",
+      },
+      {
+        row: "a page with no earlier answers",
+        earlier: [said("two.html", "captions"), said("two.html", "motion")] as Checklist["answers"],
+        file: [given("everything.html", "focus-order")],
+        answers: [
+          given("everything.html", "focus-order"),
+          said("two.html", "captions"),
+          said("two.html", "motion"),
+        ],
+        line: "The file's answers kept 2 earlier answers on 1 other page, in checklist.json.",
+      },
+    ])("$row", async ({ earlier, file: answersInFile, answers, line }) => {
+      const record = twoPages();
+      const folder = scanFolder(record);
+      writeFileSync(
+        join(folder, "checklist.json"),
+        checklistJson({ scan: record.startedAt, answers: earlier }),
+      );
+      const answersFile = join(folder, "answers.json");
+      writeFileSync(answersFile, JSON.stringify(file(answersInFile)));
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      await checklistCommand([folder, "--answers", answersFile], "hint", { ...person([]), present: false });
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      log.mockRestore();
+      const saved = JSON.parse(readFileSync(join(folder, "checklist.json"), "utf8")) as Checklist;
+      expect(saved.scan).toBe(record.startedAt);
+      expect(saved.answers).toEqual(answers);
+      expect(lines.at(-1)).toBe(line);
+      expect(existsSync(join(folder, "report.md"))).toBe(true);
+    });
+
+    it("no page: no answers at all, so nothing is written and the reports are not written again", async () => {
+      const record = twoPages();
+      const folder = scanFolder(record);
+      const before = checklistJson({
+        scan: record.startedAt,
+        answers: [said("everything.html", "focus-order"), said("two.html", "captions")],
+      });
+      writeFileSync(join(folder, "checklist.json"), before);
+      const answersFile = join(folder, "answers.json");
+      writeFileSync(answersFile, JSON.stringify(file([])));
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      await checklistCommand([folder, "--answers", answersFile], "hint", { ...person([]), present: false });
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      log.mockRestore();
+      expect(readFileSync(join(folder, "checklist.json"), "utf8")).toBe(before);
+      expect(existsSync(join(folder, "report.md"))).toBe(false);
+      expect(existsSync(join(folder, "report.html"))).toBe(false);
+      expect(lines.at(-1)).toBe("No answers in the file; nothing changed.");
+    });
+
+    it("a checklist.json that does not read: the file's answers replace it, as nothing can be kept from it", async () => {
+      const record = twoPages();
+      const folder = scanFolder(record);
+      writeFileSync(join(folder, "checklist.json"), "{");
+      const answersFile = join(folder, "answers.json");
+      writeFileSync(answersFile, JSON.stringify(file([given("two.html", "motion")])));
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      await checklistCommand([folder, "--answers", answersFile], "hint", { ...person([]), present: false });
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      log.mockRestore();
+      const saved = JSON.parse(readFileSync(join(folder, "checklist.json"), "utf8")) as Checklist;
+      expect(saved.answers).toEqual([given("two.html", "motion")]);
+      expect(lines.at(-1)).toBe("The file's answers replaced a checklist.json that could not be read.");
+    });
   });
 
   it("writes nothing in a folder with a checklist.json it cannot read", async () => {

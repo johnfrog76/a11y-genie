@@ -101,7 +101,7 @@ a11y-genie checklist --answers answers.json
 ```
 
 The file is the same JSON `checklist.json` holds ([JSON.md](JSON.md), *checklist.json*, has its shape and the
-11 questions by id), and it replaces every answer already saved.
+11 questions by id). It replaces the answers of each page it names, and keeps every other page's.
 
 ## A config file
 
