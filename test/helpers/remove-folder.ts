@@ -23,3 +23,18 @@ export function removeFolder(folder: string): void {
     }
   }
 }
+
+/** How long removeFolderAfterStop waits before it looks a second time. */
+const SETTLE_MS = 100;
+
+/**
+ * Removes `folder` after its processes were stopped, then looks again a moment later and removes what came back. A
+ * browser helper whose command line does not name the folder is not stopped by name, and it can still make its
+ * profile, and so the folder, again just after the removal (issue 296). For a run stopped by a signal, where the
+ * folder must not be left: test/setup/run-folder.ts, and the signal path of test/setup/private-temp.ts.
+ */
+export function removeFolderAfterStop(folder: string): void {
+  removeFolder(folder);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SETTLE_MS);
+  removeFolder(folder);
+}
