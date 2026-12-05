@@ -6,7 +6,7 @@
 
 import { SHOTS_DIR, shotFiles } from "./element-shots.js";
 import { applyIgnores, withoutIgnored } from "./ignores.js";
-import { ignoredPath, readIgnored } from "./ignored-ledger.js";
+import { ignoredPath, readIgnored, type IgnoreEntry } from "./ignored-ledger.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -23,7 +23,13 @@ import { checkOutFolder } from "./out-folder.js";
 import { printable, printableLine } from "./printable.js";
 import { addressKindOfUrl } from "./private-address.js";
 import { Refusal } from "./refusal.js";
-import { adviceOnlySentence, emptyNarrationSentence, emptyScanSentence, renderReport } from "./report.js";
+import {
+  adviceOnlySentence,
+  emptyNarrationSentence,
+  emptyScanSentence,
+  NO_IGNORES_LINE,
+  renderReport,
+} from "./report.js";
 import { DEFAULT_FAIL_ON, parseFailOn, parseTags } from "./rule-flags.js";
 import { runScan, type RunScanOptions } from "./run-scan.js";
 import { checkStorageState, parseMaxTabs, parseTimeout } from "./scan-options.js";
@@ -65,6 +71,7 @@ export const SCAN_FLAGS = {
   timeout: { type: "string" },
   "max-tabs": { type: "string" },
   "storage-state": { type: "string" },
+  "no-ignores": { type: "boolean" },
   commit: { type: "string" },
 } as const;
 
@@ -86,6 +93,7 @@ export interface ScanFlagValues {
   timeout?: string | undefined;
   "max-tabs"?: string | undefined;
   "storage-state"?: string | undefined;
+  "no-ignores"?: boolean | undefined;
   commit?: string | undefined;
 }
 
@@ -232,6 +240,7 @@ export function prepareScan(
     allowPrivate: values["allow-private"] === true,
     sameOrigin: values["same-origin"] === true,
     offline: values.offline === true,
+    ...(values["no-ignores"] === true ? { noIgnores: true } : {}),
     failOn,
     ...(tags === undefined ? {} : { tags }),
     ...(maxTabs === undefined ? {} : { maxTabs }),
@@ -372,6 +381,7 @@ export function scanLines(record: ScanRecord, prepared: PreparedScan, folder: st
   }
   const review = record.summary.needsReview;
   if (review > 0) lines.push(`${review} more ${review === 1 ? "needs" : "need"} review.`);
+  if (record.options?.noIgnores === true) lines.push(NO_IGNORES_LINE);
   lines.push(`Wrote ${folder}`);
   return lines;
 }
@@ -415,6 +425,13 @@ export function finish(record: ScanRecord, prepared: PreparedScan, lines: string
   process.exitCode = record.exit;
 }
 
+/** The site's ignores, or none at all with `--no-ignores`: the file is then not read, so it is not refused either. */
+export function readIgnoresFor(prepared: PreparedScan): IgnoreEntry[] {
+  return prepared.run.noIgnores === true
+    ? []
+    : readIgnored(ignoredPath(prepared.root, preparedOrigin(prepared)));
+}
+
 /** The origin a prepared run's record will be filed under: its first page's, as the record's `target.origin` is. */
 export function preparedOrigin(prepared: PreparedScan): string {
   return originOf(prepared.run.pages?.[0]?.url ?? prepared.run.url);
@@ -429,7 +446,7 @@ export async function scanCommand(args: string[], helpHint: string): Promise<voi
   const { values, positionals } = parseFlags(args, SCAN_FLAGS, helpHint);
   const prepared = prepareScan(values as ScanFlagValues, positionals, "scan", helpHint);
   // The site's ignores are read before anything is scanned, so a ledger that does not read is refused first.
-  const ignores = readIgnored(ignoredPath(prepared.root, preparedOrigin(prepared)));
+  const ignores = readIgnoresFor(prepared);
   printRunBanner(prepared.json);
   let record = applyIgnores(await runPrepared(prepared), ignores);
   const previous = previousScan(prepared.root, record.target.origin);

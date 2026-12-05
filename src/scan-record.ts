@@ -39,7 +39,7 @@ import type { Walk } from "./walk.js";
  * what each said, the file of its transcript, and the finding `genie/unnamed-step`; and `command: "narrate"`. A 1.9
  * record has `workflows: []`.
  */
-export const SCHEMA_VERSION = "1.12";
+export const SCHEMA_VERSION = "1.13";
 
 /**
  * What a scan cannot see: the questions a person has to answer, because automated rules cannot. Fixed
@@ -243,6 +243,8 @@ export interface RecordOptions {
   offline: boolean;
   /** Added in 1.12: `--storage-state` was given, so the pages, and any element shots, were of a signed-in session. */
   signedIn?: boolean;
+  /** Added in 1.13: `--no-ignores` was given: ignored.json was not read, and every finding counts. */
+  noIgnores?: true;
 }
 
 export interface RecordInput {
@@ -273,6 +275,8 @@ export interface RecordInput {
   offline?: boolean;
   /** `--storage-state` was given. */
   signedIn?: boolean;
+  /** `--no-ignores` was given. */
+  noIgnores?: boolean;
 }
 
 /** One line: whitespace runs, newlines included, become a single space. */
@@ -601,6 +605,8 @@ export interface PagesInput {
   offline?: boolean;
   /** `--storage-state` was given. */
   signedIn?: boolean;
+  /** `--no-ignores` was given. */
+  noIgnores?: boolean;
 }
 
 /**
@@ -746,6 +752,7 @@ export function buildPagesRecord(input: PagesInput): ScanRecord {
       sameOrigin: input.sameOrigin ?? false,
       offline: input.offline ?? false,
       ...(input.signedIn === true ? { signedIn: true } : {}),
+      ...(input.noIgnores === true ? { noIgnores: true } : {}),
     },
   };
   return fitToSize(record, limits.scanJsonBytes);

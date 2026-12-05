@@ -166,7 +166,11 @@
         "failOn": { "$ref": "#/$defs/impact" },
         "sameOrigin": { "type": "boolean" },
         "offline": { "type": "boolean" },
-        "signedIn": { "description": "Added in 1.12: --storage-state was given.", "const": true }
+        "signedIn": { "description": "Added in 1.12: --storage-state was given.", "const": true },
+        "noIgnores": {
+          "description": "Added in 1.13: --no-ignores was given: ignored.json was not read, and every finding counts.",
+          "const": true
+        }
       }
     },
     "limits": {

@@ -29,7 +29,8 @@ Usage:
   a11y-genie scan <url> [--states "<name>: <steps>"]... [--json] [--out <folder>] [--format md,json,html]
                   [--browser-channel chrome|msedge|chromium] [--no-download] [--no-shots] [--allow-private]
                   [--tags <list>] [--fail-on <impact>] [--same-origin] [--offline]
-                  [--timeout <seconds>] [--max-tabs <n>] [--storage-state <file>] [--commit <sha>]
+                  [--timeout <seconds>] [--max-tabs <n>] [--storage-state <file>] [--no-ignores]
+                  [--commit <sha>]
   a11y-genie scan [<url>] --config <file> [the same flags, but not --states]
   a11y-genie narrate <url> --flow "<steps>" [--json] [--out <folder>] [--format md,json,html]
                   [--browser-channel chrome|msedge|chromium] [--no-download] [--allow-private]
@@ -58,6 +59,7 @@ Flags:
                      default 200, up to 1000. A walk that reaches it is recorded as cut
   --storage-state    a Playwright storage state file, for signed-in pages. It is read and never
                      copied into the scan
+  --no-ignores       scan and check: read no ignores; every finding counts, as with no ignored.json
   --json             print scan.json on stdout; everything else goes to stderr
   --out <folder>     where the scan folder goes; default is the per-user scans folder
   --format           which files to write, comma-separated: md (report.md), json (scan.json alone)

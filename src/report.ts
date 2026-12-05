@@ -107,6 +107,14 @@ export function signedInShotsLine(record: ScanRecord): string | undefined {
     : undefined;
 }
 
+/** The words every report and the terminal use when `--no-ignores` was given. */
+export const NO_IGNORES_LINE = "Ignores were not read on this run (--no-ignores): every finding counts.";
+
+/** The line near the top of each report when `--no-ignores` was given: the reader should know no ignore was applied. */
+export function noIgnoresLine(record: ScanRecord): string | undefined {
+  return record.options?.noIgnores === true ? NO_IGNORES_LINE : undefined;
+}
+
 function elementLines(element: RecordElement, said?: Said): string[] {
   const status =
     element.status === undefined
@@ -398,6 +406,8 @@ export function renderReport(record: ScanRecord): string {
   out.push("# A11y Genie report", "");
   const signedIn = signedInShotsLine(record);
   if (signedIn !== undefined) out.push(`**${signedIn}**`, "");
+  const noIgnores = noIgnoresLine(record);
+  if (noIgnores !== undefined) out.push(`**${noIgnores}**`, "");
   if (record.command === "narrate") {
     out.push(
       `Narrated ${plural(record.workflows.length, "flow", "flows")} on ${record.pages.map((p) => inlineCode(p.url)).join(", ")} ` +
