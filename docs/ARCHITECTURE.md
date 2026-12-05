@@ -732,8 +732,8 @@ What else it holds to, each from a review of its first version:
   padding is left out too (`#after-wide`). When the press before did not reach a stop it measured (a lap, a stop
   outside the window or in another origin's frame), the stop focus left is not known, and there is no witness.
 - **Still in every root.** Its animations are held in every open shadow root and same-origin frame, as above.
-- **No caret.** The same style that hides the caret and turns transitions off is adopted, for each shot, in every
-  root, as a constructed style sheet (`adoptedStyleSheets`), which the page's mutation observers do not hear, then
+- **No caret.** The same style that hides the caret and turns transitions off on the focused element is adopted, for
+  each shot, in every root, as a constructed style sheet (`adoptedStyleSheets`), which the page's mutation observers do not hear, then
   taken away (`#small-field`).
 
 **Where a scan can be wrong.** An indicator drawn by something else, and more than 4 px away, changes nothing the
@@ -751,9 +751,12 @@ is by the test).
 **Animations (V4).** A ring that comes in by a transition or an animation is judged as it ends. Before each
 screenshot, every running animation and transition of the page, its same-origin frames, every open shadow root
 (a document's `getAnimations()` does not reach into them, checked at Chrome 158) and the shadow roots the element
-is in is paused, its `currentTime` kept, and a finite one is set to its end while paused; a style turns
-transitions off for as long as the screenshot takes (Playwright's `style` option, which reaches shadow roots and
-frames). An infinite animation on the element, an ancestor or a descendant is paused where it is, since it may be
+is in is paused, its `currentTime` kept, and a finite one is set to its end while paused; a style hides the caret
+and turns transitions off on the focused element for as long as the screenshot takes (Playwright's `style` option,
+which reaches shadow roots and frames). During a screenshot, only the focused element's transitions are off: the
+caret blinks only there, and hiding it starts no transition there, while the rest of the page keeps its transitions,
+so a change the page makes elsewhere during a screenshot runs its transition as without the check (issue 305). A
+test scans fields that transition every property, and the page hears no `caret-color` transition. An infinite animation on the element, an ancestor or a descendant is paused where it is, since it may be
 the ring; one anywhere else is set to its start, the same in both screenshots, so a spinner beside the element is
 not read as its focus (`#beside-spinner` in `focus-witness-edges.html`). After the screenshot each one is put back at the time it
 was paused at plus the time that has passed since, and played on, so it ends where it would have without the
@@ -789,9 +792,13 @@ there, empty, which changed the HTML the trap check quotes.
 (`preventScroll`) in the isolated world. For that moment, a guard (`src/focus-guard.ts`) stops the `blur`,
 `focusout`, `focus` and `focusin` events, and the older `DOMFocusIn` and `DOMFocusOut` that Chrome still fires beside
 them (checked at Chrome 159; `focus-listening.html` counts all six), so the page's own handlers never see them.
-From just before the blur until the refocus has been styled, a constructed style sheet in every root turns
-transitions off, so the blur and the refocus start none; the sheet is taken away only after each document's styles
-are worked out, so taking it away starts nothing either. Turning transitions off does not stop one that is already
+For the blur, and again for the refocus, a constructed style sheet in every root turns transitions off, so
+neither starts one. Each is one call in the page: the sheet is adopted, focus moves, each document's styles are
+worked out, and the sheet is taken away, so the focus change lands with no transition, taking the sheet away starts
+none, and the page cannot run while transitions are off. Until issue 305, the sheet stayed from the blur until the
+refocus, across the unfocused screenshot, and a change the page made then ran no transition (`focus-beside-changing.html` changes a box every 100 ms, with a 20 ms transition; in three scans each, with issue
+309 fixed, 9 of 11, 2 of 6 and 2 of 6 changes ran with only the screenshot's style narrowed, and 10 of 11, 10
+of 10 and 10 of 10 with the sheet narrowed too; the test holds that every change but at most one runs). Turning transitions off does not stop one that is already
 running from being cancelled: the blur changes the focus style under the ring's own transition, and the browser
 cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
 with the guard, every animation and transition that is running, and the guard keeps them and holds their events through the
@@ -824,7 +831,8 @@ the same trap with the check as without it (`trap.html`, `trap-stuck.html`, `wal
 of its stops are *needs review*. Focus is given back once a stop, after the second screenshot, or at the end when
 something failed before that; a failure after it (a screenshot that does not decode) is that stop's own *needs
 review*, and the walk's later stops are looked at as they would be. What the page can still notice: the screenshot style is a `style` element added and removed, and the witness's
-style is in `adoptedStyleSheets` while it shoots, and so is the sheet that turns transitions off from the blur to the refocus.
+style is in `adoptedStyleSheets` while it shoots, and the focused element's transitions are off while either screenshot
+is taken.
 
 **The screenshots stay in memory.** Each pair is decoded in Node (`src/png.ts`, a small reader of Chrome's 8-bit
 RGB and RGBA PNGs, on Node's own zlib), compared, and dropped. No screenshot is written to disk, to `scan.json`
