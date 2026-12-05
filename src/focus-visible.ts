@@ -286,6 +286,9 @@ const RESUME = `function () {
   if (!held) return;
   for (const { animation, time, rate, at } of held.paused.splice(0)) {
     try {
+      // Cancelled while it was held: the page changed the style under it. It is the page's to start again, not the
+      // check's: played, it would come back as an animation no style owns, over what the page set.
+      if (animation.playState === "idle") continue;
       if (animation.playbackRate === rate) {
         // Put back at the time it was paused at, plus the time that has passed since, as it would have run.
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
@@ -416,6 +419,9 @@ const WITNESS_RESUME = `function () {
   }
   for (const { animation, time, rate, at } of witness.paused.splice(0)) {
     try {
+      // Cancelled while it was held: the page changed the style under it. It is the page's to start again, not the
+      // check's: played, it would come back as an animation no style owns, over what the page set.
+      if (animation.playState === "idle") continue;
       if (animation.playbackRate === rate) {
         const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
         const now = time + (performance.now() - at) * rate;
@@ -478,6 +484,8 @@ const TRANSITIONS_ON = `function () {
 export const HELD_FOR_TESTS = HELD;
 export const STILL_FOR_TESTS = STILL;
 export const RESUME_FOR_TESTS = RESUME;
+export const WITNESS_STILL_FOR_TESTS = WITNESS_STILL;
+export const WITNESS_RESUME_FOR_TESTS = WITNESS_RESUME;
 
 /** The element's box in the top page's window, and the window's size, as read and checked. */
 interface Box {
