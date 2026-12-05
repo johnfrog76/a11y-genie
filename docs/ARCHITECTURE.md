@@ -762,7 +762,10 @@ not read as its focus (`#beside-spinner` in `focus-witness-edges.html`). After t
 was paused at plus the time that has passed since, and played on, so it ends where it would have without the
 check, not early and not late. One whose time ran out while it was held is finished, as it would have been by
 then: played instead, from its end, it would start again from the beginning (the Web Animations auto-rewind; a
-test holds a 150 ms animation past its end and reads it finished, at 150, once). Nothing else is finished, so no
+test holds a 150 ms animation past its end and reads it finished, at 150, once). One the page cancelled while it was
+held, by changing the style under it, is left cancelled: played, a cancelled CSS transition comes back as an
+animation no style owns, and runs over what the page set (a test sets an opacity outright under a held 10 s
+transition, and reads the page's value, with no animation left, after each kind of hold is put back). Nothing else is finished, so no
 other `finish` event fires; setting a paused CSS animation or
 transition to its end does queue its `animationend` or `transitionend`, so the guard (`src/focus-guard.ts`)
 also stops those two kinds of event, and `animationstart`, `animationiteration`, `animationcancel`,
@@ -778,7 +781,13 @@ running before the guard kept its own, pending or not, so the guard knows every 
 on the guard stops an event only when it comes from one of those, matched by its element, pseudo-element and name.
 One the page starts after the read is left to run, and a transition the page starts on another element while the
 page is held, even on the same property, is heard whole (a test starts one on a box beside a held 10 s ring, and the
-page hears its run, start and end). The styles of the focused and the
+page hears its run, start and end). A `transitionrun` is never stopped: an animation the check holds was running
+before it was held, so it cannot fire one. That matters on the held element itself: a transition the page starts
+there can be so short that it runs and ends within one frame, and is gone from `getAnimations()` by the time its run
+is dispatched, so the guard could not tell it from the held one (issue 309; a test starts a 5 ms transition on a
+held ring, and the page hears it run). Its start and its end, on that element and property, can still be stopped,
+when it is gone by the time they are dispatched. The
+styles of the focused and the
 unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,

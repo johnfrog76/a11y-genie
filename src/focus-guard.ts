@@ -106,6 +106,9 @@ const SOURCE = `(() => {
   const stopHeld = (event) => {
     const name = event.animationName ?? event.propertyName;
     if (!state.names.includes(name)) return;
+    // A held animation was running before it was held, so it cannot fire a run: every run is the page's own, even one
+    // so short it is gone from getAnimations() by the time its run is dispatched.
+    if (event.type === "transitionrun") return;
     if (!state.exact || fromHeld(event)) event.stopImmediatePropagation();
   };
   for (const type of ${JSON.stringify(ANIMATION_EVENTS)}) window.addEventListener(type, stopHeld, true);
