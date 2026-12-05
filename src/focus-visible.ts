@@ -101,9 +101,14 @@ export const COMPARED_STYLES = [
 /** The longest HTML excerpt read for an element, in characters; the record cuts it further. */
 const HTML_CHARS = 300;
 
-/** Turns transitions off while a screenshot is taken. Playwright applies it inside shadow roots and frames too. */
+/**
+ * Hides the caret while a screenshot is taken, and turns transitions off on the focused element only, so hiding its
+ * caret starts none there. The caret blinks only in the focused element, and the rest of the page keeps its
+ * transitions, so a change the page makes elsewhere during the screenshot runs as without the check (issue 305).
+ * Playwright applies it inside shadow roots and frames too; the witness adopts the same rules as a sheet.
+ */
 const NO_TRANSITIONS_CSS =
-  "*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; " +
+  ":focus, :focus::before, :focus::after { transition-duration: 0s !important; transition-delay: 0s !important; " +
   "caret-color: transparent !important; }";
 const NO_TRANSITIONS = NO_TRANSITIONS_CSS;
 
@@ -452,8 +457,9 @@ const WITNESS_RESUME = `function () {
 }`;
 
 /**
- * Turns transitions off in every root (the page, its open shadow roots and same-origin frames) from just before
- * the check's blur until just after its refocus, with a constructed style sheet the page's observers do not hear:
+ * Turns transitions off in every root (the page, its open shadow roots and same-origin frames), with a constructed
+ * style sheet the page's observers do not hear, for the check's blur and for its refocus (`QUIET_BLUR`,
+ * `QUIET_REFOCUS`):
  * a transition whose duration and delay are 0 never starts, so the blur and the refocus start none, and the page
  * hears no `transitionrun`, `transitionstart`, `transitioncancel` or `transitionend` of the check's making. A
  * transition already running when it is adopted runs on.
@@ -476,8 +482,8 @@ const TRANSITIONS_OFF = `function () {
 }`;
 
 /**
- * Takes the sheet `TRANSITIONS_OFF` adopted away, once the refocus has been styled under it: each document's styles
- * are worked out first, so the focus style lands with no transition, and taking the sheet away then changes
+ * Takes the sheet `TRANSITIONS_OFF` adopted away, once the blur or the refocus has been styled under it: each
+ * document's styles are worked out first, so the focus change lands with no transition, and taking the sheet away then changes
  * nothing but the transition properties, which starts none.
  */
 const TRANSITIONS_ON = `function () {
@@ -490,6 +496,22 @@ const TRANSITIONS_ON = `function () {
     try { root.adoptedStyleSheets = root.adoptedStyleSheets.filter((s) => s !== sheet); } catch (e) {}
   }
   return true;
+}`;
+
+/**
+ * The check's blur, with transitions off for it alone: the sheet is adopted, the element blurred, the styles worked
+ * out and the sheet taken away, all in one call, so the page cannot run while transitions are off, and none of its
+ * own changes loses its transition (issue 305). The blur starts none, and taking the sheet away starts none either.
+ */
+const QUIET_BLUR = `function () {
+  (${TRANSITIONS_OFF}).call(this);
+  try { return (${BLUR}).call(this); } finally { (${TRANSITIONS_ON}).call(this); }
+}`;
+
+/** The check's refocus, with transitions off for it alone, in one call, as `QUIET_BLUR`. */
+const QUIET_REFOCUS = `function () {
+  (${TRANSITIONS_OFF}).call(this);
+  try { return (${REFOCUS}).call(this); } finally { (${TRANSITIONS_ON}).call(this); }
 }`;
 
 /** For tests: the hold and the put-back as the check runs them, and the global they keep their state under. */
@@ -815,10 +837,9 @@ export class FocusVisibleCheck {
       await this.guard.keep(
         Array.isArray(running) ? running.filter((n): n is string => typeof n === "string") : [],
       );
-      // From here until the refocus is styled, the check's own focus changes start no transition (TRANSITIONS_OFF).
-      await this.reader.call(TRANSITIONS_OFF);
+      // The blur and, later, the refocus each run with transitions off for that one call (QUIET_BLUR, QUIET_REFOCUS).
       await this.guard.hold(true);
-      if ((await this.reader.call(BLUR)) !== true) throw new Error("focus did not leave the element");
+      if ((await this.reader.call(QUIET_BLUR)) !== true) throw new Error("focus did not leave the element");
       const unfocused = await shot();
       await giveBack();
       const focusedStyles = focused.styles;
@@ -851,8 +872,7 @@ export class FocusVisibleCheck {
 
   /** Puts focus back on the kept element, if it is kept; when that fails, the check stops taking screenshots. */
   private async giveBack(): Promise<void> {
-    const back = await this.reader.call(REFOCUS).catch(() => false);
-    await this.reader.call(TRANSITIONS_ON).catch(() => undefined);
+    const back = await this.reader.call(QUIET_REFOCUS).catch(() => false);
     // Last: the events the refocus fired have been stopped before the guard is let go.
     await this.guard.hold(false).catch(() => undefined);
     // And the cancels the blur queued have been dispatched, held, before their names are let go.

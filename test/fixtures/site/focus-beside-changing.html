@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  Fixture: four links with a plain focus ring, beside a box whose outline-color the page's own script changes every
+  100 ms, with a 20 ms transition. The page counts each change it makes and each transitionrun it hears on the box.
+  Without the check, every change runs a transition. Issue #305: while the check turns transitions off, a change the
+  page makes runs none.
+  Must fire:     nothing: the ring is seen
+  Must not fire: genie/focus-visible; any axe-core rule
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Links beside a box that keeps changing</title>
+    <style>
+      a:focus { outline: 3px solid #000000; outline-offset: 2px; }
+      #box { width: 40px; height: 40px; outline: 3px solid #ffffff; transition: outline-color 20ms linear; }
+      #box.on { outline-color: #eeeeee; }
+    </style>
+  </head>
+  <body style="background: #ffffff; color: #000000">
+    <main>
+      <h1>Links beside a box that keeps changing</h1>
+      <div id="box"></div>
+      <p><a id="one" href="#one">One</a></p>
+      <p><a id="two" href="#two">Two</a></p>
+      <p><a id="three" href="#three">Three</a></p>
+      <p><a id="four" href="#four">Four</a></p>
+    </main>
+    <script>
+      const box = document.getElementById("box");
+      const counts = { changed: 0, ran: 0 };
+      box.addEventListener("transitionrun", () => (counts.ran += 1));
+      const timer = setInterval(() => {
+        box.classList.toggle("on");
+        counts.changed += 1;
+      }, 100);
+      window.report = () => {
+        clearInterval(timer);
+        return new Promise((done) => setTimeout(() => done(JSON.stringify(counts)), 300));
+      };
+    </script>
+  </body>
+</html>
