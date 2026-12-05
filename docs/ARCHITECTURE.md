@@ -778,7 +778,13 @@ running before the guard kept its own, pending or not, so the guard knows every 
 on the guard stops an event only when it comes from one of those, matched by its element, pseudo-element and name.
 One the page starts after the read is left to run, and a transition the page starts on another element while the
 page is held, even on the same property, is heard whole (a test starts one on a box beside a held 10 s ring, and the
-page hears its run, start and end). The styles of the focused and the
+page hears its run, start and end). A `transitionrun` is never stopped: an animation the check holds was running
+before it was held, so it cannot fire one. That matters on the held element itself: a transition the page starts
+there can be so short that it runs and ends within one frame, and is gone from `getAnimations()` by the time its run
+is dispatched, so the guard could not tell it from the held one (issue 309; a test starts a 5 ms transition on a
+held ring, and the page hears it run). Its start and its end, on that element and property, can still be stopped,
+when it is gone by the time they are dispatched. The
+styles of the focused and the
 unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,
