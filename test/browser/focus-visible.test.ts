@@ -413,6 +413,51 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     });
   });
 
+  // A short transition the page starts on the element whose transition the check holds can run and end within one
+  // frame: by the time its run is dispatched it is gone from getAnimations(), and the guard took the run for the held
+  // transition's. A held transition was running before it was held, so it cannot fire a run: every run is heard now.
+  it("a short transition the page starts on a held element, on the held property, is heard to run", async () => {
+    await withBrowser(TEST_CHANNEL, async (browser) => {
+      const context = await browser.newContext();
+      const tab = await context.newPage();
+      await FocusGuard.install(tab);
+      await tab.goto(server.url("focus-hidden.html"));
+      const guard = await FocusGuard.of(tab);
+      await tab.evaluate(`(async () => {
+        const style = document.createElement("style");
+        style.textContent = "#ring { outline: 3px solid #ffffff; transition: outline-color 10s linear; }" +
+          " #ring.on { outline-color: #000000; } #ring.quick { outline-color: #cc0000; transition: outline-color 5ms linear; }";
+        document.head.append(style);
+        const el = document.createElement("div");
+        el.id = "ring";
+        el.textContent = "ring";
+        document.body.append(el);
+        window.runs = 0;
+        window.addEventListener("transitionrun", () => (window.runs += 1), true);
+        el.getBoundingClientRect();
+        el.classList.add("on");
+        await new Promise((done) => setTimeout(done, 100));
+      })()`);
+      expect(await tab.evaluate("window.runs")).toBe(1);
+      await tab.evaluate(`
+        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: document.getElementById("ring"), paused: [] };
+        (${STILL_FOR_TESTS})(null);
+      `);
+      await guard.still(["outline-color"]);
+      await tab.evaluate(`(async () => {
+        (${STILL_FOR_TESTS})(["outline-color"]);
+        // While the ring is held, the page sends it to another colour in 5 ms: the held transition is cancelled, and
+        // the new one runs and ends before the next frame.
+        document.getElementById("ring").classList.add("quick");
+        await new Promise((done) => setTimeout(done, 200));
+        (${RESUME_FOR_TESTS})();
+      })()`);
+      await guard.settle();
+      const runs = await tab.evaluate("new Promise((done) => setTimeout(() => done(window.runs), 200))");
+      expect(runs).toBe(2);
+    });
+  });
+
   it("a held animation whose time ran out ends where it would have, and does not start again", async () => {
     await withBrowser(TEST_CHANNEL, async (browser) => {
       const context = await browser.newContext();
