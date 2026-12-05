@@ -230,9 +230,9 @@ With no terminal, `checklist` takes the answers from `--answers <file>`, the sam
 asks nothing; without `--answers`, it refuses. In an `--answers` file, `scan` and each answer's `date` may be left
 out: the answers are then about the scan named, and dated the day they are read. An answer for a page the scan does
 not have, an item the checklist does not have, the same item twice, or a Fail with no note is refused, and nothing
-is written. The file's answers replace those of each page it names, all of that page's earlier answers, and every
-other page keeps its own, as at a terminal; the run's last line says how many were replaced and kept. A file with no
-answers changes nothing, where it used to clear every answer: to start the checklist over, delete `checklist.json`.
+is written. The file's answers replace all the earlier answers on each page it names; every other page keeps its own,
+as at a terminal. The run's last line says how many were replaced and kept. A file with no answers changes nothing,
+where it used to clear every answer: to start the checklist over, delete `checklist.json`.
 
 What a file does to the answers already saved:
 
