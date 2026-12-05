@@ -10,6 +10,8 @@ import {
   RESUME_FOR_TESTS,
   SCROLL_MARK,
   STILL_FOR_TESTS,
+  WITNESS_RESUME_FOR_TESTS,
+  WITNESS_STILL_FOR_TESTS,
   WITNESS_FRAME_MS,
 } from "../../src/focus-visible.js";
 import { wordingOf } from "../../src/plain.js";
@@ -310,6 +312,44 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     }, 60_000);
   }
 
+  // A held transition the page cancels, by changing the style under it, is the page's: putting the page back
+  // must not play it again, or it comes back as an animation no style owns, over what the page set.
+  for (const [hold, still, resume] of [
+    ["a screenshot's hold", STILL_FOR_TESTS, RESUME_FOR_TESTS],
+    ["the witness's hold", WITNESS_STILL_FOR_TESTS, WITNESS_RESUME_FOR_TESTS],
+  ] as const) {
+    it(`a held transition the page cancels stays cancelled when ${hold} is put back`, async () => {
+      await withBrowser(TEST_CHANNEL, async (browser) => {
+        const context = await browser.newContext();
+        const tab = await context.newPage();
+        await tab.goto(server.url("focus-hidden.html"));
+        const result = (await tab.evaluate(`(async () => {
+          const style = document.createElement("style");
+          style.textContent = "#fading { width: 50px; height: 50px; transition: opacity 10s linear; }" +
+            " #fading.fade { opacity: 0; } #fading.set { opacity: 0.5; transition: none; }";
+          document.head.append(style);
+          const el = document.createElement("div");
+          el.id = "fading";
+          document.body.append(el);
+          el.getBoundingClientRect();
+          el.classList.add("fade");
+          await new Promise((done) => setTimeout(done, 100));
+          // The check's own hold, as it runs it.
+          globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el, paused: [] };
+          (${still})(null);
+          (${still})(["opacity"]);
+          // While it is held, the page sets the opacity outright, which cancels the transition.
+          el.classList.add("set");
+          getComputedStyle(el).opacity;
+          await new Promise((done) => setTimeout(done, 100));
+          (${resume})();
+          await new Promise((done) => setTimeout(done, 300));
+          return { animations: el.getAnimations().length, opacity: getComputedStyle(el).opacity };
+        })()`)) as { animations: number; opacity: string };
+        expect(result).toEqual({ animations: 0, opacity: "0.5" });
+      });
+    });
+  }
   // Issue #193: the guard stopped the events of every animation under a name the check held, so a transition the
   // page started itself, under that name, while the page was held, went unheard. Only the events of the animations
   // the check holds are stopped now; a transition the page starts meanwhile, on the same property, is heard whole.

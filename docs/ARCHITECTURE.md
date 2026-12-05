@@ -759,7 +759,10 @@ not read as its focus (`#beside-spinner` in `focus-witness-edges.html`). After t
 was paused at plus the time that has passed since, and played on, so it ends where it would have without the
 check, not early and not late. One whose time ran out while it was held is finished, as it would have been by
 then: played instead, from its end, it would start again from the beginning (the Web Animations auto-rewind; a
-test holds a 150 ms animation past its end and reads it finished, at 150, once). Nothing else is finished, so no
+test holds a 150 ms animation past its end and reads it finished, at 150, once). One the page cancelled while it was
+held, by changing the style under it, is left cancelled: played, a cancelled CSS transition comes back as an
+animation no style owns, and runs over what the page set (a test sets an opacity outright under a held 10 s
+transition, and reads the page's value, with no animation left, after each kind of hold is put back). Nothing else is finished, so no
 other `finish` event fires; setting a paused CSS animation or
 transition to its end does queue its `animationend` or `transitionend`, so the guard (`src/focus-guard.ts`)
 also stops those two kinds of event, and `animationstart`, `animationiteration`, `animationcancel`,
