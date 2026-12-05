@@ -44,7 +44,16 @@ export function processesIn(folder: string): FolderProcess[] {
   return found;
 }
 
-/** SIGKILL every process `processesIn(folder)` finds. Synchronous, so it can run in an exit handler. */
+/** How long stopProcessesIn waits, at most, for the processes it stopped to be gone, and how often it looks. */
+const STOP_WAIT_MS = 2_000;
+const STOP_LOOK_MS = 20;
+
+/**
+ * SIGKILL every process `processesIn(folder)` finds, then wait until none is left, for at most STOP_WAIT_MS. A
+ * process sent SIGKILL is not gone at once: a browser can still write to its profile in the folder for a few
+ * milliseconds, and making its profile again makes the folder again too, after the caller removed it (issue 296).
+ * Synchronous, so it can run in an exit handler.
+ */
 export function stopProcessesIn(folder: string): void {
   for (const { pid } of processesIn(folder)) {
     try {
@@ -52,6 +61,10 @@ export function stopProcessesIn(folder: string): void {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
     }
+  }
+  const deadline = Date.now() + STOP_WAIT_MS;
+  while (processesIn(folder).length > 0 && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, STOP_LOOK_MS);
   }
 }
 
