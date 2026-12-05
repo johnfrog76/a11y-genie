@@ -168,6 +168,8 @@ export interface RunScanOptions {
   pages?: PageSpec[];
   /** `--storage-state`: a Playwright storage state file, read for each state's context and never copied. */
   storageState?: string;
+  /** `--no-ignores`: ignored.json was not read, and every finding counts. */
+  noIgnores?: boolean;
   channel: BrowserChannel;
   /**
    * Whether `--browser-channel` named the channel. Unless it is `false`, a missing browser is refused and
@@ -616,6 +618,7 @@ export async function runScan(options: RunScanOptions): Promise<ScanRecord> {
       sameOrigin: options.sameOrigin ?? false,
       offline: options.offline ?? false,
       signedIn: options.storageState !== undefined,
+      noIgnores: options.noIgnores === true,
     });
   });
 }

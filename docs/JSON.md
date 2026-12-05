@@ -108,7 +108,8 @@ walk's `cycled` end and its `cycleFrom` (below), the findings `genie/keyboard-tr
 and is still valid too. 1.10 filled `workflows` (*Narrated flows*, below), added `command: "narrate"` and the
 finding `genie/unnamed-step`; a 1.9 record has `workflows: []`, and is still valid too. 1.11 filled `ignored`
 (below); a 1.10 record has `ignored: []`, and is still valid too. 1.12 added `shot` and `noShot` on an element
-and `options.signedIn` (below); a 1.11 record has none of them, and is still valid too.
+and `options.signedIn` (below); a 1.11 record has none of them, and is still valid too. 1.13 added
+`options.noIgnores` (below); a 1.12 record has none, and is still valid too.
 
 | Field | What it holds |
 | --- | --- |
@@ -182,6 +183,10 @@ when the scan looked). `report.html` shows each picture as a `data:` image, a fi
 that is closed until it is opened; `report.md` links the file. With
 `--storage-state`, `options.signedIn` is `true`, and both reports say near the top that their pictures are of
 signed-in pages.
+
+**`options.noIgnores`.** Added in 1.13, and present, as `true`, only when `--no-ignores` was given on `scan` or
+`check`: `ignored.json` was not read, `ignored` is empty, and every finding counts. Both reports say so near the top:
+"Ignores were not read on this run (--no-ignores): every finding counts."
 
 **`colorPair`.** On an element of a `color-contrast` (or `color-contrast-enhanced`) violation, read from axe-core's
 own check data (*Where the colour data is*, below). It is absent on every other element, and on a *needs review*

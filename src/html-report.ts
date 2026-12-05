@@ -36,6 +36,7 @@ import {
   IMPACT_LABEL,
   ignoredWhen,
   NO_SHOT_WORDS,
+  noIgnoresLine,
   signedInShotsLine,
   sameOrigin,
   STOPPED_LABEL,
@@ -724,6 +725,7 @@ ${open.map((finding, index) => findingCard(record, finding, index))}
 ${scannedLines(record)}
 </header>
 ${signedInShotsLine(record) === undefined ? NOTHING : markup`<p class="note"><strong>${signedInShotsLine(record) ?? ""}</strong></p>`}
+${noIgnoresLine(record) === undefined ? NOTHING : markup`<p class="note"><strong>${noIgnoresLine(record) ?? ""}</strong></p>`}
 ${contents(record, open.length)}
 <main id="main" tabindex="-1">
 ${record.pages.map(redirectParagraph)}

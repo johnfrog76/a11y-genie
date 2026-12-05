@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { renderHtmlReport } from "../../src/html-report.js";
 import { mapAxeResults } from "../../src/map-axe.js";
 import { RULE_WORDING } from "../../src/plain.js";
 import {
   adviceOnlySentence,
   emptyScanSentence,
   HTML_LIMIT,
+  noIgnoresLine,
   renderReport,
   wcagLines,
 } from "../../src/report.js";
@@ -302,7 +304,7 @@ describe("the record", () => {
       notScanned: 0,
     });
     expect(record.exit).toBe(1);
-    expect(record.schema).toBe("1.12");
+    expect(record.schema).toBe("1.13");
   });
 
   it("sets exit 0 for none", () => {
@@ -317,5 +319,26 @@ describe("each finding's id in report.md (#266)", () => {
     for (const finding of record.findings.filter((f) => f.status !== "fixed")) {
       expect(report).toContain(`- Finding id: \`${finding.id}\``);
     }
+  });
+});
+
+describe("--no-ignores, said in each report", () => {
+  const LINE = "Ignores were not read on this run (--no-ignores): every finding counts.";
+  const plain = recordFrom("impact-mix");
+  const without = {
+    ...plain,
+    options: { failOn: "minor" as const, sameOrigin: false, offline: false, noIgnores: true as const },
+  };
+
+  it("has the line only when the option is set", () => {
+    expect(noIgnoresLine(without)).toBe(LINE);
+    expect(noIgnoresLine(plain)).toBeUndefined();
+  });
+
+  it("is in report.md and report.html only when the option is set", () => {
+    expect(renderReport(without)).toContain(`**${LINE}**`);
+    expect(renderReport(plain)).not.toContain("--no-ignores");
+    expect(renderHtmlReport(without)).toContain(LINE);
+    expect(renderHtmlReport(plain)).not.toContain("--no-ignores");
   });
 });

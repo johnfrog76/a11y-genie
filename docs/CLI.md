@@ -200,7 +200,8 @@ scans folder: whoever can write that folder can add one, by the command or by ha
 ([KNOWN-GAPS.md](KNOWN-GAPS.md), G9). What does hold: an ignored finding is never silent. Every report lists it
 under *Ignored*, with its reason, its age and every element found now. The prompt file tells a coding agent never
 to run `ignore`. In CI, keep the scans folder (or `--out`) where a pull request cannot write it, or, where
-`ignored.json` is committed, review it like code.
+`ignored.json` is committed, review it like code. Or run `check` with `--no-ignores`, so the result depends only on
+the code under test.
 
 Exit 0, or 2 on a refusal, with nothing written ([EXIT-CODES.md](EXIT-CODES.md)).
 
@@ -289,6 +290,7 @@ there. `scan` takes every flag that lists `scan`; `check` takes those and `--bas
 | `--timeout` | seconds, above 0 and up to 3600 | 60 | How long one page in one state may take, from its first request to the end of its scan. Past it, that state reads *not scanned* | scan, check, narrate |
 | `--max-tabs` | a whole number, 1 to 1000 | 200 | The most Tab presses in the keyboard walk of each state, and in a `Tab to` step. A walk that reaches it is recorded as cut | scan, check, narrate |
 | `--storage-state` | a file | none | A Playwright storage state file, for signed-in pages. It is read, never copied into the scan, and never printed | scan, check, narrate |
+| `--no-ignores` | none | off: ignores are read | Read no ignores: every finding counts, as with no `ignored.json`, and the reports say ignores were not read | scan, check |
 | `--json` | none | off | Print `scan.json` on stdout. Everything else goes to stderr | scan, check, narrate, rules |
 | `--out` | a folder | the per-user scans folder | Where the scan folder goes | scan, check, narrate |
 | `--format` | `md`, `json` or `html`, or several separated by commas; repeatable | `md,json,html` | Which reports to write beside `scan.json`, which is always written. For `report`: `md` and `html` only, both by default | scan, check, narrate, report |

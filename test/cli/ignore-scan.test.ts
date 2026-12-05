@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IGNORED_FILE } from "../../src/ignored-ledger.js";
 import { originKey } from "../../src/scans-folder.js";
+import { NO_IGNORES_LINE } from "../../src/report.js";
 import type { ScanRecord } from "../../src/scan-record.js";
 import { testBrowserIsInstalled } from "../helpers/browser-guard.js";
 import { builtCli } from "../helpers/built-cli.js";
@@ -120,6 +121,82 @@ describe.skipIf(!hasBrowser)(
         expect(record.summary.still).toBe(0);
         expect(record.findings).toEqual([]);
         expect(record.ignored.map((i) => i.id)).toEqual(ids);
+      },
+    );
+
+    it(
+      "reads no ignores in a scan with --no-ignores: every finding counts, and the record and report say so",
+      { timeout: 180_000 },
+      async () => {
+        const first = out([]);
+        expect((await run(["scan", server.url("icon-button.html"), "--out", first.root])).status).toBe(1);
+        const ids = read(first.latest()).findings.map((f) => f.id);
+
+        const ignoring = out(ids);
+        const plain = await run(["scan", server.url("icon-button.html"), "--out", ignoring.root]);
+        expect(plain.status).toBe(0);
+        const plainRecord = read(ignoring.latest());
+        expect(plainRecord.ignored.map((i) => i.id)).toEqual(ids);
+        expect(plainRecord.options?.noIgnores).toBeUndefined();
+        expect(readFileSync(join(ignoring.latest(), "report.md"), "utf8")).not.toContain("--no-ignores");
+
+        const r = await run(["scan", server.url("icon-button.html"), "--no-ignores", "--out", ignoring.root]);
+        expect(r.status).toBe(1);
+        expect(r.stderr + r.stdout).toContain(NO_IGNORES_LINE);
+        const record = read(ignoring.latest());
+        expect(record.options?.noIgnores).toBe(true);
+        expect(record.ignored).toEqual([]);
+        expect(record.findings.map((f) => f.id)).toEqual(ids);
+        expect(readFileSync(join(ignoring.latest(), "report.md"), "utf8")).toContain(
+          `**${NO_IGNORES_LINE}**`,
+        );
+        expect(readFileSync(join(ignoring.latest(), "report.html"), "utf8")).toContain(NO_IGNORES_LINE);
+      },
+    );
+
+    it(
+      "fails a check with --no-ignores on a finding the ledger sets aside",
+      { timeout: 240_000 },
+      async () => {
+        const site = out([]);
+        expect((await run(["scan", server.url("icon-button.html"), "--out", site.root])).status).toBe(1);
+        const ids = read(site.latest()).findings.map((f) => f.id);
+        const ledger = join(site.latest(), "..", IGNORED_FILE);
+        writeFileSync(
+          ledger,
+          JSON.stringify({
+            kind: "a11y-genie-ignored",
+            version: 1,
+            ignored: ids.map((id) => ({ id, reason: "r", date: "2026-11-19", scan: "x" })),
+          }),
+        );
+        // A baseline whose findings are all ignored holds none of them, so each is new when no ignore is read.
+        expect((await run(["scan", server.url("icon-button.html"), "--out", site.root])).status).toBe(0);
+        const baseline = site.latest();
+        const args = ["check", "--baseline", baseline, server.url("icon-button.html"), "--out", site.root];
+        expect((await run(args)).status).toBe(0);
+
+        const r = await run([...args, "--no-ignores"]);
+        expect(r.status).toBe(1);
+        expect(r.stderr + r.stdout).toContain(NO_IGNORES_LINE);
+        const record = read(site.latest());
+        expect(record.options?.noIgnores).toBe(true);
+        expect(record.ignored).toEqual([]);
+        expect(record.summary.new).toBeGreaterThan(0);
+      },
+    );
+
+    it(
+      "does not read ignored.json at all with --no-ignores, so one that does not read is not refused",
+      { timeout: 120_000 },
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), "a11y-genie-ignore-scan-"));
+        made.push(root);
+        mkdirSync(join(root, originKey(server.origin)), { recursive: true });
+        writeFileSync(join(root, originKey(server.origin), IGNORED_FILE), "{not json");
+        const r = await run(["scan", server.url("icon-button.html"), "--no-ignores", "--out", root]);
+        expect(r.status).toBe(1);
+        expect(r.stderr).not.toMatch(/^Error/m);
       },
     );
 

@@ -79,9 +79,9 @@ a11y-genie check --baseline "<the folder it wrote>" http://localhost:5173/
 ```
 
 The exit is 0 when there is no new violation, so findings still open do not fail it. In CI, keep a `scan.json` from
-your main branch, run this on each pull request, and let the exit decide. With `--fail-on serious`, minor and
-moderate findings are still listed, and do not fail the run. To have an agent do the fixing, see
-[FIX-LOOP.md](FIX-LOOP.md).
+your main branch, run this on each pull request, and let the exit decide. Add `--no-ignores` there, so no ignore set
+aside in the scans folder changes the result. With `--fail-on serious`, minor and moderate findings are still
+listed, and do not fail the run. To have an agent do the fixing, see [FIX-LOOP.md](FIX-LOOP.md).
 
 ## The checklist
 
