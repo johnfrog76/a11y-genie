@@ -38,23 +38,77 @@ const ANIMATION_EVENTS = [
   "transitioncancel",
 ];
 
-/** Runs in each document, in the guard's world. Idempotent: a second run adds nothing. */
+/**
+ * Runs in each document, in the guard's world. Idempotent: a second run adds nothing.
+ *
+ * Animation events are stopped by the animation they come from (issue #193). The check names what it is about to
+ * hold, and `capture` keeps, in this world, the animations running under those names, before the check holds any
+ * of them: one paused at its end is no longer listed by `getAnimations()`. From then on (`exact`), an event is
+ * stopped only when it is theirs, and a transition the page starts afresh, on any element and under any name, is
+ * heard as without the check. The check holds only animations with a start time before `capture` (src/focus-visible.ts).
+ */
 const SOURCE = `(() => {
   if (globalThis.${STATE}) return;
-  const state = { held: false, names: [] };
+  const state = { held: false, names: [], exact: false, still: [], kept: [] };
   Object.defineProperty(globalThis, ${JSON.stringify(STATE)}, { value: state });
   const stop = (event) => { if (state.held) event.stopImmediatePropagation(); };
   // DOMFocusIn and DOMFocusOut too: Chrome still fires them, beside focusin and focusout (checked at Chrome 159).
   for (const type of ["blur", "focusout", "focus", "focusin", "DOMFocusIn", "DOMFocusOut"]) {
     window.addEventListener(type, stop, true);
   }
-  // The animation and transition events the check provokes by holding the page still: only those of the
-  // animations it named, and only while it names them.
-  const stopNamed = (event) => {
-    const name = event.animationName ?? event.propertyName;
-    if (state.names.includes(name)) event.stopImmediatePropagation();
+  const nameOf = (animation) => animation.animationName ?? animation.transitionProperty ?? "";
+  // The document and every open shadow root in it: a document's getAnimations() does not reach into them.
+  const roots = () => {
+    const found = [document];
+    for (let i = 0; i < found.length; i++) {
+      const walker = document.createTreeWalker(found[i], NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.shadowRoot) found.push(node.shadowRoot);
+    }
+    return found;
   };
-  for (const type of ${JSON.stringify(ANIMATION_EVENTS)}) window.addEventListener(type, stopNamed, true);
+  // Keeps, under "which", the animations under "names" that run or are paused now: the ones the check holds.
+  state.capture = (which, names) => {
+    const kept = [];
+    for (const root of roots()) {
+      let animations = [];
+      try { animations = root.getAnimations(); } catch (e) { animations = []; }
+      for (const animation of animations) {
+        try {
+          if (names.includes(nameOf(animation)) && ["running", "paused"].includes(animation.playState)) kept.push(animation);
+        } catch (e) {}
+      }
+    }
+    state[which] = kept;
+    state.exact = true;
+    return performance.timeOrigin + performance.now();
+  };
+  const sameSource = (event, animation) => {
+    const effect = animation.effect;
+    return !!effect && effect.target === event.target && (effect.pseudoElement ?? "") === (event.pseudoElement ?? "") &&
+      nameOf(animation) === (event.animationName ?? event.propertyName);
+  };
+  // Whether an event comes from an animation the check holds. When the page has started another one under the
+  // same name on the same element, a start is that one's, and an end or a cancel is the held one's only if the held
+  // one has ended or been cancelled.
+  const fromHeld = (event) => {
+    const held = [...state.still, ...state.kept].filter((animation) => sameSource(event, animation));
+    if (held.length === 0) return false;
+    let others = [];
+    try {
+      others = event.target.getAnimations().filter((animation) => sameSource(event, animation) && !held.includes(animation));
+    } catch (e) { others = []; }
+    if (others.length === 0) return true;
+    if (event.type.endsWith("end")) return held.some((animation) => animation.playState === "finished");
+    if (event.type.endsWith("cancel")) return held.some((animation) => animation.playState === "idle");
+    return false;
+  };
+  // The animation and transition events the check provokes by holding the page still.
+  const stopHeld = (event) => {
+    const name = event.animationName ?? event.propertyName;
+    if (!state.names.includes(name)) return;
+    if (!state.exact || fromHeld(event)) event.stopImmediatePropagation();
+  };
+  for (const type of ${JSON.stringify(ANIMATION_EVENTS)}) window.addEventListener(type, stopHeld, true);
 })();`;
 
 /** The longest `settle` waits for frames that do not come, in milliseconds. */
@@ -176,11 +230,19 @@ export class FocusGuard {
   /**
    * Names the animations and transitions (by `animationName` and `propertyName`) whose events the page must not
    * hear while the check holds them still: until `settle`. An empty list names none. The names `keep` holds stay
-   * held beside them.
+   * held beside them. In the same step, keeps the animations running under them, and returns when, in the page's
+   * time (`performance.timeOrigin` plus `performance.now()`), it did: the check holds none that started after.
    */
-  async still(names: readonly string[]): Promise<void> {
+  async still(names: readonly string[]): Promise<number> {
     this.named = names.length > 0;
-    await this.names([...names, ...this.kept]);
+    // In one step in each document: the names, and the animations running under them, kept before any is held.
+    const times = await this.everywhere(
+      `globalThis.${STATE}.names = ${JSON.stringify([...names, ...this.kept])}; ` +
+        `globalThis.${STATE}.capture("still", ${JSON.stringify(names)})`,
+      false,
+    );
+    // The earliest: the check then holds no animation started after any document kept its own.
+    return times.length > 0 ? Math.min(...times) : 0;
   }
 
   /**
@@ -190,7 +252,12 @@ export class FocusGuard {
    */
   async keep(names: readonly string[]): Promise<void> {
     this.kept = [...names];
-    await this.names(this.kept);
+    // In one step in each document, as `still` does.
+    await this.everywhere(
+      `globalThis.${STATE}.names = ${JSON.stringify(this.kept)}; ` +
+        `globalThis.${STATE}.capture("kept", ${JSON.stringify(this.kept)})`,
+      false,
+    );
   }
 
   /** Lets go of what `keep` held, once the browser has dispatched the events queued since (as `settle` waits). */
@@ -198,11 +265,19 @@ export class FocusGuard {
     if (this.kept.length === 0) return;
     await this.frames();
     this.kept = [];
+    await this.everywhere(`globalThis.${STATE}.kept = []`, false);
     await this.names([]);
   }
 
-  private async names(names: readonly string[]): Promise<void> {
-    await this.everywhere(`globalThis.${STATE}.names = ${JSON.stringify(names)}`, false);
+  /**
+   * Stops the events under `names`: all of them until `capture` has kept the animations held, or, with `exact`, only
+   * those of the animations already kept.
+   */
+  private async names(names: readonly string[], exact = false): Promise<void> {
+    await this.everywhere(
+      `globalThis.${STATE}.names = ${JSON.stringify(names)}; globalThis.${STATE}.exact = ${exact ? "true" : "false"}`,
+      false,
+    );
   }
 
   private async frames(): Promise<void> {
@@ -224,14 +299,21 @@ export class FocusGuard {
   async settle(): Promise<void> {
     if (this.named) await this.frames();
     this.named = false;
-    await this.names(this.kept);
+    await this.everywhere(`globalThis.${STATE}.still = []`, false);
+    await this.names(this.kept, true);
   }
 
-  private async everywhere(expression: string, awaitPromise: boolean): Promise<void> {
+  /** Runs `expression` in every document's guard, and returns the numbers it gave back. */
+  private async everywhere(expression: string, awaitPromise: boolean): Promise<number[]> {
+    const numbers: number[] = [];
     for (const contextId of [...this.contexts]) {
       await this.session
-        .send("Runtime.evaluate", { expression, contextId, awaitPromise })
+        .send("Runtime.evaluate", { expression, contextId, awaitPromise, returnByValue: true })
+        .then(({ result }) => {
+          if (typeof result.value === "number") numbers.push(result.value);
+        })
         .catch(() => this.contexts.delete(contextId));
     }
+    return numbers;
   }
 }

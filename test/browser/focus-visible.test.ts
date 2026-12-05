@@ -310,6 +310,66 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     }, 60_000);
   }
 
+  // Issue #193: the guard stopped the events of every animation under a name the check held, so a transition the
+  // page started itself, under that name, while the page was held, went unheard. Only the events of the animations
+  // the check holds are stopped now; a transition the page starts meanwhile, on the same property, is heard whole.
+  it("a transition the page starts while the check holds the page still is heard whole, under the held name too", async () => {
+    await withBrowser(TEST_CHANNEL, async (browser) => {
+      const context = await browser.newContext();
+      const tab = await context.newPage();
+      // Before the page loads, as `runScan` does: the guard is then first in line.
+      await FocusGuard.install(tab);
+      await tab.goto(server.url("focus-hidden.html"));
+      const guard = await FocusGuard.of(tab);
+      // A ring that comes in over 10 s, and a box beside it with a 20 ms transition on the same property.
+      await tab.evaluate(`(async () => {
+        const style = document.createElement("style");
+        style.textContent = "#ring, #box { outline: 3px solid #ffffff; } #ring { transition: outline-color 10s linear; }" +
+          " #box { transition: outline-color 20ms linear; } .on { outline-color: #000000 !important; }";
+        document.head.append(style);
+        for (const id of ["ring", "box"]) {
+          const el = document.createElement("div");
+          el.id = id;
+          el.textContent = id;
+          document.body.append(el);
+        }
+        window.heard = [];
+        for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+          window.addEventListener(type, (event) => window.heard.push(type + " " + event.target.id), true);
+        }
+        document.getElementById("ring").getBoundingClientRect();
+        document.getElementById("ring").classList.add("on");
+        await new Promise((done) => setTimeout(done, 100));
+      })()`);
+      // The check's own hold, as it runs it: the guard keeps what runs, then the ring is set to its end.
+      const since = await guard.still(["outline-color"]);
+      await tab.evaluate(`(async () => {
+        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: document.getElementById("ring"), paused: [] };
+        (${STILL_FOR_TESTS})(["outline-color"], ${JSON.stringify(since)});
+        // The page starts its own transition on the box while the ring is held, and it ends while it is held.
+        const box = document.getElementById("box");
+        box.getBoundingClientRect();
+        box.classList.add("on");
+        await new Promise((done) => setTimeout(done, 200));
+        (${RESUME_FOR_TESTS})();
+      })()`);
+      await guard.settle();
+      const heard = (await tab.evaluate(
+        "new Promise((done) => setTimeout(() => done(window.heard), 200))",
+      )) as string[];
+      // The box's run, start and end, as without the check; of the ring, only what the page heard before the hold.
+      expect(heard.filter((event) => event.endsWith(" box"))).toEqual([
+        "transitionrun box",
+        "transitionstart box",
+        "transitionend box",
+      ]);
+      expect(heard.filter((event) => event.endsWith(" ring"))).toEqual([
+        "transitionrun ring",
+        "transitionstart ring",
+      ]);
+    });
+  });
+
   it("a held animation whose time ran out ends where it would have, and does not start again", async () => {
     await withBrowser(TEST_CHANNEL, async (browser) => {
       const context = await browser.newContext();
