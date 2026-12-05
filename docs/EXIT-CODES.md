@@ -245,6 +245,10 @@ with the signal's code anyway, and its temporary folder goes with it. Ctrl-C pri
 makes whatever the run was waiting on in it fail, and that failure is not reported (no "something unexpected",
 no exit 3). During the download of Playwright's Chromium, Ctrl-C stops the installer and waits for it, at most
 three seconds, then kills it, so it is never left writing into the temporary folder the run removes. On Windows `SIGTERM` is not delivered, and `SIGHUP` arrives when the console window is
-closed. Nothing is left in the
-scans folder: a scan's folder is made and written, whole, only after the page has been scanned, and in one
-unbroken step, so Ctrl-C comes before it or after it.
+closed.
+
+Once the signal arrives, `scan`, `check` and `narrate` write nothing more and print nothing more: a page whose load
+the closing browser cut short is not written down as *not scanned*. A scan's folder is written whole, in one unbroken
+step, under a hidden `.unfinished-` name that becomes the scan's own name only once every file is in it, so a signal
+never leaves part of one. The signal comes before that step, and the run leaves no scan folder; or after it, and the
+whole scan folder stays where its `Wrote` line said.

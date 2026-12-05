@@ -48,6 +48,25 @@ export function interrupting(): boolean {
 }
 
 /**
+ * What a run throws when it would write or print after a signal arrived: once the signal is being handled, nothing
+ * more is written to the scans folder and nothing more is printed. src/refusal.ts prints nothing for it.
+ */
+export class Interrupted extends Error {
+  constructor() {
+    super("interrupted");
+    this.name = "Interrupted";
+  }
+}
+
+/**
+ * Throws `Interrupted` once a signal is being handled. Closing the browser can make the page a run was waiting on
+ * fail to load, and the run then goes on as if that page were *not scanned*: this stops it before it writes or prints.
+ */
+export function stopIfInterrupted(): void {
+  if (underWay) throw new Interrupted();
+}
+
+/**
  * Makes Ctrl-C (130), a plain `kill` (143) and a closed terminal (129) exit with that code after cleanup, from
  * the moment it is called. The command calls it first thing. The private temp folder is removed by its `exit`
  * handler (src/private-temp.ts), which `process.exit()` runs.
@@ -61,7 +80,8 @@ export function installInterruptHandler(): void {
 /**
  * Registers something to undo (a browser to close) if the run is interrupted by one of those signals, and
  * returns the call that removes it again. Nothing is written to the scans
- * folder until a scan is whole, and the write is synchronous, so a signal can never land half-way through it.
+ * folder until a scan is whole, and the write is synchronous, so a signal can never land half-way through it; once a
+ * signal is being handled, `stopIfInterrupted` keeps the run from starting the write at all.
  */
 export function onInterrupted(cleanup: Cleanup): () => void {
   cleanups.add(cleanup);
