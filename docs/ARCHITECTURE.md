@@ -663,7 +663,8 @@ The check proves that focus produced no visible change, not that a change is eno
 out against its background (WCAG 2.4.7 and 1.4.11) stays on *What this scan cannot see*. A stop it cannot
 photograph is *needs review* too: one outside the window (`#away` in `focus-hidden.html`, a link left at
 `left: -9999px` when it has focus), or one where the screenshot or its reading failed. A stop inside a frame of
-another origin is not looked at: focus inside it cannot be read.
+another origin is not looked at: focus inside it cannot be read. A stop whose focus style, inside a shadow
+tree, had not started yet is *needs review* too (*A ring still in its delay, inside a shadow tree*, below).
 
 **The threshold (V4).** Measured at Chrome 158 (headless, Playwright 1.65.1), one CSS pixel to a device pixel, on
 the fixtures. The share is of the padded box's pixels that changed by more than 16 levels:
@@ -812,6 +813,17 @@ iteration boundary, so no event fires at all:
 
 Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the root's
 own listener hears nothing of the hold.
+
+**A ring still in its delay, inside a shadow tree.** Outside a shadow tree, a finite animation or transition that
+brings a ring after a delay is set to its end, past the delay, and judged there. Inside one, moving it past its delay would cross its start and fire a
+start event the guard cannot stop, so it stays in its delay, and its ring is not in the screenshot. When the
+screenshot's hold leaves an animation or transition on the element, an ancestor or a descendant in its delay inside a
+shadow tree, and the screenshots saw no change, the stop is *needs review*, not a finding, with the reason that the
+focus style had not started (issue 321). A stop that already needs review keeps its own reason. The witness still runs, and can still show the ring visible. In `focus-shadow-delayed.html`, `#grow`, an
+animation with a 30 s delay, is *needs review*; before issue 321 it was read as a finding. `#slide`, a transition
+with the same delay, reads visible through the witness, whose style turns transitions off and so brings its ring at
+once. Moving it past its delay inside a shadow tree, as outside one, was not chosen: the page would hear a start event
+of the check's making.
 
 The styles of the focused and the unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
