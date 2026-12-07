@@ -752,7 +752,7 @@ is by the test).
 **Animations (V4).** A ring that comes in by a transition or an animation is judged as it ends. Before each
 screenshot, every running animation and transition of the page, its same-origin frames, every open shadow root
 (a document's `getAnimations()` does not reach into them, checked at Chrome 158) and the shadow roots the element
-is in is paused, its `currentTime` kept, and a finite one is set to its end while paused (but for a caret-color
+is in is paused, its `currentTime` kept, and a finite one is set to its end while paused (except a caret-color
 transition that hides the caret, *A caret whose colour is changing*, below); a style hides the caret
 and turns transitions off on the focused element for as long as the screenshot takes (Playwright's `style` option,
 which reaches shadow roots and frames). During a screenshot, only the focused element's transitions are off: the
@@ -860,7 +860,7 @@ running from being cancelled: the blur changes the focus style under the ring's 
 cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
 with the guard, every animation and transition that is running, and the guard keeps them and holds their events through the
 blur, the unfocused screenshot and the refocus, until three frames have been drawn after focus is back (`keep` and
-`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making, but for the one moment
+`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making, except in the one moment
 named in *A caret whose colour is changing*
 (`focus-transitioning.html`, whose ring comes in by a 10 s transition and which writes down, in order, every focus
 change and transition event it hears: each one follows a focus change the page heard itself, an element runs,
