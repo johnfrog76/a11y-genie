@@ -395,10 +395,10 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
       expect(heard).toEqual(["transitionrun opacity", "transitionstart opacity", "transitioncancel opacity"]);
     });
   });
-  // The one cancel a screenshot's hold makes itself: hiding the caret changes the focused element's caret-color, which
-  // cancels a caret-color transition running there. That cancel stays unheard. What the change starts when the style
-  // comes off is issue 317's.
-  it("a caret-color transition the screenshot's caret hiding cancels is not heard to cancel", async () => {
+  // The cancels a screenshot's hold makes itself: hiding the caret changes caret-color on the focused element and,
+  // inherited, inside it, which cancels a caret-color transition running there. Those cancels stay unheard. What the
+  // change starts when the style comes off is issue 317's.
+  it("caret-color transitions the screenshot's caret hiding cancels, on the focused element and inside it, are not heard to cancel", async () => {
     await withBrowser(TEST_CHANNEL, async (browser) => {
       const context = await browser.newContext();
       const tab = await context.newPage();
@@ -407,35 +407,53 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
       const guard = await FocusGuard.of(tab);
       const names = (await tab.evaluate(`(async () => {
         const style = document.createElement("style");
-        style.textContent = "#field { caret-color: #000000; transition: caret-color 10s linear; }" +
-          " #field:focus { caret-color: #ff0000; }";
+        style.textContent = "#box { caret-color: #000000; } #box, #box * { transition: caret-color 10s linear; }" +
+          " #box:focus { caret-color: #ff0000; }";
         document.head.append(style);
-        const field = document.createElement("input");
-        field.id = "field";
-        document.body.append(field);
+        const box = document.createElement("div");
+        box.id = "box";
+        box.tabIndex = 0;
+        box.contentEditable = "true";
+        const child = document.createElement("span");
+        child.id = "child";
+        child.textContent = "text";
+        box.append(child);
+        document.body.append(box);
         window.heard = [];
         for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
-          window.addEventListener(type, (event) => window.heard.push(type + " " + event.propertyName), true);
+          window.addEventListener(type, (event) => window.heard.push(type + " " + event.target.id), true);
         }
-        field.focus();
+        box.focus();
         await new Promise((done) => setTimeout(done, 100));
-        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: field, paused: [] };
+        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: box, paused: [] };
         return (${STILL_FOR_TESTS})(null);
       })()`)) as string[];
-      expect(names).toEqual(["caret-color"]);
+      expect(names).toEqual(["caret-color", "caret-color"]);
       await guard.still(names);
-      await tab.evaluate(`(${STILL_FOR_TESTS})(${JSON.stringify(names)})`);
+      await tab.evaluate(`
+        window.held = document.getAnimations();
+        (${STILL_FOR_TESTS})(${JSON.stringify(names)});
+      `);
       await tab.screenshot({ caret: "initial", style: NO_TRANSITIONS_FOR_TESTS });
-      await tab.evaluate(`(async () => {
+      // The hiding did cancel both held transitions: the test is of the cancels it makes.
+      const states = (await tab.evaluate(`(async () => {
         await new Promise((done) => setTimeout(done, 100));
+        const states = window.held.map((animation) => animation.effect.target.id + " " + animation.playState);
         (${RESUME_FOR_TESTS})();
-      })()`);
+        return states;
+      })()`)) as string[];
+      expect(states.sort()).toEqual(["box idle", "child idle"]);
       await guard.settle();
       const heard = (await tab.evaluate(
         "new Promise((done) => setTimeout(() => done(window.heard), 200))",
       )) as string[];
-      expect(heard.slice(0, 2)).toEqual(["transitionrun caret-color", "transitionstart caret-color"]);
-      expect(heard).not.toContain("transitioncancel caret-color");
+      expect(heard.slice(0, 4).sort()).toEqual([
+        "transitionrun box",
+        "transitionrun child",
+        "transitionstart box",
+        "transitionstart child",
+      ]);
+      expect(heard.filter((event) => event.startsWith("transitioncancel"))).toEqual([]);
     });
   });
   // Issue #193: the guard stopped the events of every animation under a name the check held, so a transition the
