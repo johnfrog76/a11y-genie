@@ -786,7 +786,19 @@ before it was held, so it cannot fire one. That matters on the held element itse
 there can be so short that it runs and ends within one frame, and is gone from `getAnimations()` by the time its run
 is dispatched, so the guard could not tell it from the held one (issue 309; a test starts a 5 ms transition on a
 held ring, and the page hears it run). Its start and its end, on that element and property, can still be stopped,
-when it is gone by the time they are dispatched. Inside a shadow tree the guard cannot help: animation and
+when it is gone by the time they are dispatched. A screenshot's hold cancels nothing but the caret's transitions
+(below), so a cancel of an animation only that hold holds is the page's own, and the page hears it, as without the
+check (issue 308; a test sets an opacity outright under a transition held for a screenshot, and the page hears it
+cancel). Two kinds of cancel stay stopped, whoever causes them, because the check causes some of them:
+
+- **On the element and name of an animation the check's blur holds** (`keep`, below): so a cancel the page makes
+  itself there, between the blur and the refocus, is stopped too.
+- **Of `caret-color` on the focused element or inside it:** the screenshot's style changes it to hide the caret, and
+  the element's children inherit it (a test holds a 10 s caret-color transition on a focused element and on its
+  child through a screenshot, reads both cancelled, and the page hears neither cancel). The transitions that same
+  change starts when the style comes off are not stopped yet (issue 317).
+
+Inside a shadow tree the guard cannot help: animation and
 transition events there are not composed (checked at Chrome 159), so they never reach the window, and a listener of
 the page's inside the tree would hear the check's hold (issue 306). There the check never crosses a phase or an
 iteration boundary, so no event fires at all:
@@ -825,7 +837,8 @@ running from being cancelled: the blur changes the focus style under the ring's 
 cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
 with the guard, every animation and transition that is running, and the guard keeps them and holds their events through the
 blur, the unfocused screenshot and the refocus, until three frames have been drawn after focus is back (`keep` and
-`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making
+`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making, except the
+caret-color transitions in issue 317
 (`focus-transitioning.html`, whose ring comes in by a 10 s transition and which writes down, in order, every focus
 change and transition event it hears: each one follows a focus change the page heard itself, an element runs,
 starts or ends at most once for each of its own, and is cancelled only after the page heard it lose focus; the

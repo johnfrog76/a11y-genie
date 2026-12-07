@@ -579,6 +579,7 @@ export const STILL_FOR_TESTS = STILL;
 export const RESUME_FOR_TESTS = RESUME;
 export const WITNESS_STILL_FOR_TESTS = WITNESS_STILL;
 export const WITNESS_RESUME_FOR_TESTS = WITNESS_RESUME;
+export const NO_TRANSITIONS_FOR_TESTS = NO_TRANSITIONS;
 
 /** The element's box in the top page's window, and the window's size, as read and checked. */
 interface Box {

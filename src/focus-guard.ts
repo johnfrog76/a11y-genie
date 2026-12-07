@@ -102,6 +102,19 @@ const SOURCE = `(() => {
     if (event.type.endsWith("cancel")) return held.some((animation) => animation.playState === "idle");
     return false;
   };
+  // Whether a cancel is let through as the page's own: a screenshot's hold cancels nothing but the caret, so a cancel
+  // of an animation only it holds comes from a style the page changed (issue 308). Two kinds stay stopped, whoever
+  // causes them: on the element and name of an animation "keep" holds, as the blur cancels (issue 197); and of
+  // caret-color on the focused element or inside it, which the screenshot style changes to hide the caret, and which
+  // its children inherit (issue 317).
+  const pagesCancel = (event) => {
+    if (!event.type.endsWith("cancel")) return false;
+    if (state.kept.some((animation) => sameSource(event, animation))) return false;
+    if (event.propertyName === "caret-color") {
+      try { if (event.target.closest(":focus")) return false; } catch (e) { return false; }
+    }
+    return true;
+  };
   // The animation and transition events the check provokes by holding the page still.
   const stopHeld = (event) => {
     const name = event.animationName ?? event.propertyName;
@@ -109,6 +122,7 @@ const SOURCE = `(() => {
     // A held animation was running before it was held, so it cannot fire a run: every run is the page's own, even one
     // so short it is gone from getAnimations() by the time its run is dispatched.
     if (event.type === "transitionrun") return;
+    if (state.exact && pagesCancel(event)) return;
     if (!state.exact || fromHeld(event)) event.stopImmediatePropagation();
   };
   for (const type of ${JSON.stringify(ANIMATION_EVENTS)}) window.addEventListener(type, stopHeld, true);
