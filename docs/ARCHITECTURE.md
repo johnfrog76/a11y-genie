@@ -734,7 +734,8 @@ What else it holds to, each from a review of its first version:
 - **Still in every root.** Its animations are held in every open shadow root and same-origin frame, as above.
 - **No caret.** The same style that hides the caret and turns transitions off on the focused element is adopted, for
   each shot, in every root, as a constructed style sheet (`adoptedStyleSheets`), which the page's mutation observers do not hear, then
-  taken away (`#small-field`).
+  taken away (`#small-field`); without the caret where a held caret-color transition hides it instead (*A caret whose
+  colour is changing*, below).
 
 **Where a scan can be wrong.** An indicator drawn by something else, and more than 4 px away, changes nothing the
 check reads: focus shown only on a sibling (`#save` in `focus-elsewhere.html`, whose status line 40 px below fills
@@ -786,17 +787,12 @@ before it was held, so it cannot fire one. That matters on the held element itse
 there can be so short that it runs and ends within one frame, and is gone from `getAnimations()` by the time its run
 is dispatched, so the guard could not tell it from the held one (issue 309; a test starts a 5 ms transition on a
 held ring, and the page hears it run). Its start and its end, on that element and property, can still be stopped,
-when it is gone by the time they are dispatched. A screenshot's hold cancels nothing but the caret's transitions
-(below), so a cancel of an animation only that hold holds is the page's own, and the page hears it, as without the
-check (issue 308; a test sets an opacity outright under a transition held for a screenshot, and the page hears it
-cancel). Two kinds of cancel stay stopped, whoever causes them, because the check causes some of them:
-
-- **On the element and name of an animation the check's blur holds** (`keep`, below): so a cancel the page makes
-  itself there, between the blur and the refocus, is stopped too.
-- **Of `caret-color` on the focused element or inside it:** the screenshot's style changes it to hide the caret, and
-  the element's children inherit it (a test holds a 10 s caret-color transition on a focused element and on its
-  child through a screenshot, reads both cancelled, and the page hears neither cancel). The transitions that same
-  change starts when the style comes off are not stopped yet (issue 317).
+when it is gone by the time they are dispatched. A screenshot's hold cancels nothing, since it hides the caret without
+a cancel (below), so a cancel of an animation only that hold holds is the page's own, and the page hears it, as
+without the check (issue 308; a test sets an opacity outright under a transition held for a screenshot, and the page
+hears it cancel). One kind of cancel stays stopped, whoever causes it, because the check causes some: one on the
+element and name of an animation the check's blur holds (`keep`, below), so a cancel the page makes itself there,
+between the blur and the refocus, is stopped too.
 
 Inside a shadow tree the guard cannot help: animation and
 transition events there are not composed (checked at Chrome 159), so they never reach the window, and a listener of
@@ -822,6 +818,25 @@ a second, were photographed before them and read as findings. The caret is hidde
 Playwright's own `caret: "hide"` is not used either: it writes a `style` attribute on every field and leaves it
 there, empty, which changed the HTML the trap check quotes.
 
+**A caret whose colour is changing.** Any change to `caret-color` under a running caret-color transition cancels it,
+wherever the change comes from. The style above would make one on the focused element and, inherited, inside it, and
+when the style came off, a new transition would start (issue 317). So when the check's hold holds a caret-color
+transition on the focused element or inside it, the transition itself hides the caret. Its keyframes are set to
+transparent, which outranks every style, and it is held where it was paused, because at its end it would no longer
+apply. That shot's style turns transitions off and leaves `caret-color` alone, and so does the witness's sheet. When
+the page is put back, the keyframes are put back first, in the step that runs whether the shot worked or not (a test
+makes the screenshot fail, and reads the field's transition with its own keyframes after the scan). Two tests hold a
+focused element and its child, each with a 10 s caret-color transition, through a screenshot and through the
+witness: both read transparent while held, both run on afterwards with their own keyframes, and the page hears no
+event of it. This has two costs:
+
+- **A caret can stay visible.** In that case the style hides no caret, so a part of the focused element with no
+  caret-color transition of its own, such as a parent whose child alone transitions, keeps its caret in the shot, and
+  those pixels can count as a change. Hiding it there would need to know whether a descendant's transitioning value is
+  inherited from that element, which a computed style does not say, so the check does not try.
+- **The keyframes read transparent while held.** A page that reads such a transition's `getKeyframes()` while the
+  shot is taken reads transparent. Nothing fires.
+
 **The page is left as it was.** Focus is taken off the element with `blur()` and given back with `focus()`
 (`preventScroll`) in the isolated world. For that moment, a guard (`src/focus-guard.ts`) stops the `blur`,
 `focusout`, `focus` and `focusin` events, and the older `DOMFocusIn` and `DOMFocusOut` that Chrome still fires beside
@@ -837,8 +852,7 @@ running from being cancelled: the blur changes the focus style under the ring's 
 cancels it a frame later, a `transitioncancel` the page did not cause. So just before the blur the check names,
 with the guard, every animation and transition that is running, and the guard keeps them and holds their events through the
 blur, the unfocused screenshot and the refocus, until three frames have been drawn after focus is back (`keep` and
-`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making, except the
-caret-color transitions in issue 317
+`release` in `src/focus-guard.ts`). The page hears no transition event of the check's making
 (`focus-transitioning.html`, whose ring comes in by a 10 s transition and which writes down, in order, every focus
 change and transition event it hears: each one follows a focus change the page heard itself, an element runs,
 starts or ends at most once for each of its own, and is cancelled only after the page heard it lose focus; the
