@@ -33,6 +33,9 @@
       box.addEventListener("transitionrun", () => (counts.ran += 1));
       const timer = setInterval(() => {
         box.classList.toggle("on");
+        // Read the style back, so each change lands in a style change of its own: on a busy machine two timers can
+        // fire in one frame, and two toggles there undo each other with no transition to run.
+        getComputedStyle(box).outlineColor;
         counts.changed += 1;
       }, 100);
       window.report = () => {
