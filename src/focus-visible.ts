@@ -764,10 +764,9 @@ const STOPPED_REASON =
   "it took no more screenshots. Tab to it and check that you can see where focus is.";
 
 const DELAYED_REASON =
-  "Not judged: inside a shadow tree, an animation or transition on this element, or on one inside or around it, " +
-  "had not started when a scan took its screenshot, and a scan does not move it ahead there, so a focus style " +
-  "it brings was not in the picture. Tab to it, wait for any animation to end, and check that you can see where " +
-  "focus is.";
+  "Not judged: this element is inside a shadow tree, and an animation or transition on it or near it had not " +
+  "started when the screenshot was taken, so a focus style it adds was not captured. Tab to it, wait for any " +
+  "animation to finish, and check that you can see where focus is.";
 
 /** For tests: the reason a stop whose focus style was still in its delay inside a shadow tree is *needs review*. */
 export const DELAYED_REASON_FOR_TESTS = DELAYED_REASON;
