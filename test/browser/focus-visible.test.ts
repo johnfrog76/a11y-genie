@@ -665,9 +665,9 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
      * Puts `css` and an element `#it` with `className` in an open shadow root, waits `wait` ms, holds the page as
      * the check does (with `#it` as the stop, or another element when `own` is false) for 100 ms, and puts it back.
      * Returns what the shadow root's listener heard during the hold and the put-back, and `#it`'s animation time
-     * just before the hold and while held.
+     * just before the hold and while held. `setup`, when given, runs on `#it`'s animation as soon as it starts.
      */
-    async function holdInShadow(css: string, wait: number, own: boolean) {
+    async function holdInShadow(css: string, wait: number, own: boolean, setup = "") {
       return withBrowser(TEST_CHANNEL, async (browser) => {
         const context = await browser.newContext();
         const tab = await context.newPage();
@@ -687,6 +687,7 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
           window.other = root.getElementById("other");
           window.it.getBoundingClientRect();
           window.it.classList.add("on");
+          ${setup === "" ? "" : `(${setup})(window.it.getAnimations()[0]);`}
           await new Promise((done) => setTimeout(done, ${wait.toString()}));
         })()`);
         const result = (await tab.evaluate(`(async () => {
@@ -748,6 +749,26 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
       // Beside the element, in its second iteration, which runs backwards: 1 ms before that iteration's end.
       const beside = await holdInShadow(css, 1_300, false);
       expect(beside.at).toBe(1_999);
+      expect(beside.heard).toEqual([]);
+    });
+
+    // Issue 316: the hold worked an animation's iteration out from its delay and duration alone, so one whose
+    // iterationStart a script had set was held in another iteration, across a boundary, and the page heard it.
+    it("an animation whose script set its iterationStart is held within its current iteration, and fires no event", async () => {
+      const css = (direction: string) =>
+        `@keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } } #it.on { animation: pulse 1s linear 3 ${direction}; }`;
+      const halfway = "(animation) => animation.effect.updateTiming({ iterationStart: 0.5 })";
+      // Its first iteration runs from 0.5 to 1, so it ends at 500 ms: on the element, held 1 ms before that.
+      const own = await holdInShadow(css("normal"), 200, true, halfway);
+      expect(own.before).toBeLessThan(450);
+      expect(own.at).toBe(499);
+      expect(own.heard).toEqual([]);
+      // Beside the element, at 700 ms it is in its second iteration (500 ms to 1500 ms), which runs backwards under
+      // alternate: 1 ms before that iteration's end.
+      const beside = await holdInShadow(css("alternate"), 700, false, halfway);
+      expect(beside.before).toBeGreaterThan(500);
+      expect(beside.before).toBeLessThan(1_400);
+      expect(beside.at).toBe(1_499);
       expect(beside.heard).toEqual([]);
     });
   });
