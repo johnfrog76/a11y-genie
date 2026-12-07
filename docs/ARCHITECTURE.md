@@ -789,15 +789,19 @@ held ring, and the page hears it run). Its start and its end, on that element an
 when it is gone by the time they are dispatched. Inside a shadow tree the guard cannot help: animation and
 transition events there are not composed (checked at Chrome 159), so they never reach the window, and a listener of
 the page's inside the tree would hear the check's hold (issue 306). There the check never crosses a phase or an
-iteration boundary, so no event fires at all. A finite animation or transition on the element, an ancestor or a
-descendant is held 1 ms before the end of its current iteration, so a ring inside a shadow tree is judged 1 ms
-before its end; one beside the element, and an infinite one beside it, is held at its first keyframe within its
-current iteration (its start, or 1 ms before the end of an iteration that runs backwards), the same in both
-screenshots; one still in its delay, one played backwards, one with no length, one on the element already within 1 ms
-of the end of its iteration, and an infinite one on the element are held where they are. Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the
-root's own listener hears nothing of the hold. The
-styles of the focused and the
-unfocused element are read inside the same stillness, so an animated ring is judged as it ends
+iteration boundary, so no event fires at all:
+
+- **On the element, an ancestor or a descendant:** a finite animation or transition is held 1 ms before the end of
+  its current iteration, so a ring inside a shadow tree is judged 1 ms before its end.
+- **Beside the element:** one, finite or infinite, is held at its first keyframe within its current iteration (its
+  start, or 1 ms before the end of an iteration that runs backwards), the same in both screenshots.
+- **Held where it is:** one still in its delay, one played backwards, one with no length, one on the element already
+  within 1 ms of the end of its iteration, and an infinite one on the element.
+
+Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the root's
+own listener hears nothing of the hold.
+
+The styles of the focused and the unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,
 because it cancels an infinite animation back to the style without it: with it, `#pulse`'s ring was gone from the
