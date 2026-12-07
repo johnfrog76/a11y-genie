@@ -806,7 +806,10 @@ iteration boundary, so no event fires at all:
 - **On the element, an ancestor or a descendant:** a finite animation or transition is held 1 ms before the end of
   its current iteration, so a ring inside a shadow tree is judged 1 ms before its end.
 - **Beside the element:** one, finite or infinite, is held at its first keyframe within its current iteration (its
-  start, or 1 ms before the end of an iteration that runs backwards), the same in both screenshots.
+  start, or 1 ms before the end of an iteration that runs backwards), the same in both screenshots. An iteration's
+  start and end are counted from its `iterationStart`, which a script can set so that the animation begins partway
+  through its first iteration; that first iteration's start is then partway through its keyframes (issue 316; a test
+  sets it halfway, and the page hears no event on the element or beside it).
 - **Held where it is:** one still in its delay, one played backwards, one with no length, one on the element already
   within 1 ms of the end of its iteration, and an infinite one on the element.
 

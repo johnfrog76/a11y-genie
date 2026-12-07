@@ -264,10 +264,12 @@ const QUIET_TIME = `
     const duration = Number(timing.duration);
     const local = Number(timing.localTime);
     if (!(duration > 0) || !Number.isFinite(local) || local < delay) return null;
-    const iteration = Math.floor((local - delay) / duration);
-    const start = delay + iteration * duration;
+    // Where it is, in iterations: a script can start it partway through one (iterationStart, issue 316).
+    const offset = Number(declared.iterationStart) || 0;
+    const iteration = Math.floor(offset + (local - delay) / duration);
+    const start = Math.max(delay, delay + (iteration - offset) * duration);
     const activeEnd = delay + Number(timing.activeDuration);
-    const last = Math.min(start + duration, activeEnd) - 1;
+    const last = Math.min(delay + (iteration + 1 - offset) * duration, activeEnd) - 1;
     if (own) {
       // Its ring: judged 1 ms before the end of its current iteration; an infinite one where it is.
       if (activeEnd === Infinity) return null;
