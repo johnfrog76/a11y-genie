@@ -786,9 +786,22 @@ before it was held, so it cannot fire one. That matters on the held element itse
 there can be so short that it runs and ends within one frame, and is gone from `getAnimations()` by the time its run
 is dispatched, so the guard could not tell it from the held one (issue 309; a test starts a 5 ms transition on a
 held ring, and the page hears it run). Its start and its end, on that element and property, can still be stopped,
-when it is gone by the time they are dispatched. The
-styles of the focused and the
-unfocused element are read inside the same stillness, so an animated ring is judged as it ends
+when it is gone by the time they are dispatched. Inside a shadow tree the guard cannot help: animation and
+transition events there are not composed (checked at Chrome 159), so they never reach the window, and a listener of
+the page's inside the tree would hear the check's hold (issue 306). There the check never crosses a phase or an
+iteration boundary, so no event fires at all:
+
+- **On the element, an ancestor or a descendant:** a finite animation or transition is held 1 ms before the end of
+  its current iteration, so a ring inside a shadow tree is judged 1 ms before its end.
+- **Beside the element:** one, finite or infinite, is held at its first keyframe within its current iteration (its
+  start, or 1 ms before the end of an iteration that runs backwards), the same in both screenshots.
+- **Held where it is:** one still in its delay, one played backwards, one with no length, one on the element already
+  within 1 ms of the end of its iteration, and an infinite one on the element.
+
+Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the root's
+own listener hears nothing of the hold.
+
+The styles of the focused and the unfocused element are read inside the same stillness, so an animated ring is judged as it ends
 (`focus-running.html`: a 60 s animation and transition, running when the check reaches them, are within half a
 second of where the page's own clock puts them, with no end event heard). Playwright's own `animations: "disabled"` is not used,
 because it cancels an infinite animation back to the style without it: with it, `#pulse`'s ring was gone from the

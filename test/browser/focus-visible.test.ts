@@ -482,6 +482,101 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     });
   });
 
+  // Issue #306: animation and transition events inside a shadow tree are not composed, so they never reach the
+  // guard on the window, and a listener of the page's inside the tree heard the events the check's hold made. Inside
+  // a shadow tree the check now holds an animation where no phase or iteration boundary is crossed, so none fires.
+  describe("inside a shadow tree, holding the page still fires no animation event", () => {
+    /**
+     * Puts `css` and an element `#it` with `className` in an open shadow root, waits `wait` ms, holds the page as
+     * the check does (with `#it` as the stop, or another element when `own` is false) for 100 ms, and puts it back.
+     * Returns what the shadow root's listener heard during the hold and the put-back, and `#it`'s animation time
+     * just before the hold and while held.
+     */
+    async function holdInShadow(css: string, wait: number, own: boolean) {
+      return withBrowser(TEST_CHANNEL, async (browser) => {
+        const context = await browser.newContext();
+        const tab = await context.newPage();
+        await FocusGuard.install(tab);
+        await tab.goto(server.url("focus-hidden.html"));
+        const guard = await FocusGuard.of(tab);
+        await tab.evaluate(`(async () => {
+          const host = document.createElement("div");
+          document.body.append(host);
+          const root = host.attachShadow({ mode: "open" });
+          root.innerHTML = "<style>" + ${JSON.stringify(css)} + "</style><div id=it>it</div><div id=other>other</div>";
+          window.heard = [];
+          const types = ["transitionrun", "transitionstart", "transitionend", "transitioncancel", "animationstart",
+            "animationiteration", "animationend", "animationcancel"];
+          for (const type of types) root.addEventListener(type, (event) => window.heard.push(type), true);
+          window.it = root.getElementById("it");
+          window.other = root.getElementById("other");
+          window.it.getBoundingClientRect();
+          window.it.classList.add("on");
+          await new Promise((done) => setTimeout(done, ${wait.toString()}));
+        })()`);
+        const result = (await tab.evaluate(`(async () => {
+          const animation = window.it.getAnimations()[0];
+          const before = animation.currentTime;
+          const already = window.heard.length;
+          globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: ${own ? "window.it" : "window.other"}, paused: [] };
+          (${STILL_FOR_TESTS})(null);
+          return { before, already };
+        })()`)) as { before: number; already: number };
+        await guard.still(["outline-color", "pulse"]);
+        const held = (await tab.evaluate(
+          `(async () => {
+          (${STILL_FOR_TESTS})(["outline-color", "pulse"]);
+          const animation = window.it.getAnimations()[0];
+          const at = animation.currentTime;
+          await new Promise((done) => setTimeout(done, 100));
+          (${RESUME_FOR_TESTS})();
+          // Two frames, for the events the put-back would have queued.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return { at, heard: window.heard.slice(${result.already.toString()}) };
+        })()`,
+        )) as { at: number; heard: string[] };
+        await guard.settle();
+        return { before: result.before, at: held.at, heard: held.heard };
+      });
+    }
+
+    it("a transition on the element is held 1 ms before its end, and the page hears nothing of it", async () => {
+      const { before, at, heard } = await holdInShadow(
+        "#it { outline: 3px solid #ffffff; transition: outline-color 10s linear; } #it.on { outline-color: #000000; }",
+        100,
+        true,
+      );
+      expect(before).toBeLessThan(5_000);
+      expect(at).toBe(9_999);
+      expect(heard).toEqual([]);
+    });
+
+    it("an animation of three 1 s iterations stays in its current iteration, held 1 ms before its end, and fires no iteration event", async () => {
+      const { before, at, heard } = await holdInShadow(
+        "@keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } } #it.on { animation: pulse 1s linear 3 alternate; }",
+        1_300,
+        true,
+      );
+      // In its second iteration (1 s to 2 s) when held, and still in it while held.
+      expect(before).toBeGreaterThan(1_000);
+      expect(before).toBeLessThan(1_900);
+      expect(at).toBe(1_999);
+      expect(heard).toEqual([]);
+    });
+
+    it("an infinite animation on the element is held where it is; one beside it at its first keyframe", async () => {
+      const css =
+        "@keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } } #it.on { animation: pulse 1s linear infinite alternate; }";
+      const own = await holdInShadow(css, 1_300, true);
+      expect(own.at).toBeCloseTo(own.before, -2);
+      expect(own.heard).toEqual([]);
+      // Beside the element, in its second iteration, which runs backwards: 1 ms before that iteration's end.
+      const beside = await holdInShadow(css, 1_300, false);
+      expect(beside.at).toBe(1_999);
+      expect(beside.heard).toEqual([]);
+    });
+  });
+
   it("a held animation whose time ran out ends where it would have, and does not start again", async () => {
     await withBrowser(TEST_CHANNEL, async (browser) => {
       const context = await browser.newContext();

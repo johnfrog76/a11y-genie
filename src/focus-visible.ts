@@ -237,6 +237,52 @@ const WITNESS_ROOTS = `
 `;
 
 /**
+ * For an animation inside a shadow tree, where the guard cannot stop the page's listeners from hearing its events
+ * (they are not composed, so they never reach the window; issue 306): the time to hold it at without crossing a
+ * phase or an iteration boundary, so that neither the hold nor the put-back fires any event. A finite one on the
+ * element, an ancestor or a descendant (`own`) is held 1 ms before the end of its current iteration, so a ring that
+ * grows in is judged 1 ms before its end. One beside the element is held at its first keyframe within its current iteration (its
+ * start, or 1 ms before the end of an iteration that runs backwards), the same in both screenshots. One still in
+ * its delay, one played backwards, an infinite one on the element (it may be the ring), and a ring already within
+ * 1 ms of its end is held where it is: null.
+ */
+const QUIET_TIME = `
+  const inShadow = (animation) => {
+    try {
+      const target = animation.effect ? animation.effect.target : null;
+      if (!target) return false;
+      const root = target.getRootNode();
+      return root.nodeType === 11 && root.host !== undefined;
+    } catch (e) { return false; }
+  };
+  const quietTime = (animation, own) => {
+    const effect = animation.effect;
+    if (!effect || animation.playbackRate < 0) return null;
+    const timing = effect.getComputedTiming();
+    const declared = effect.getTiming();
+    const delay = Number(declared.delay) || 0;
+    const duration = Number(timing.duration);
+    const local = Number(timing.localTime);
+    if (!(duration > 0) || !Number.isFinite(local) || local < delay) return null;
+    const iteration = Math.floor((local - delay) / duration);
+    const start = delay + iteration * duration;
+    const activeEnd = delay + Number(timing.activeDuration);
+    const last = Math.min(start + duration, activeEnd) - 1;
+    if (own) {
+      // Its ring: judged 1 ms before the end of its current iteration; an infinite one where it is.
+      if (activeEnd === Infinity) return null;
+      return last > local ? last : null;
+    }
+    // Beside the element: where it looks the same in every iteration, its first keyframe. That is the start of an
+    // iteration that runs forwards, and 1 ms before the end of one that runs backwards (reverse, or alternate).
+    const direction = String(declared.direction || "normal");
+    const backwards = direction === "reverse" || (direction === "alternate" && iteration % 2 === 1) ||
+      (direction === "alternate-reverse" && iteration % 2 === 0);
+    return backwards ? (last > start ? last : null) : start;
+  };
+`;
+
+/**
  * Holds the page still for a screenshot, in the page and its same-origin frames (shadow roots included). Each
  * running animation and transition is paused, its `currentTime` kept, and a finite one is set to its end while
  * paused, so a ring that grows in is judged as it ends. A paused animation set to its end is not finished, so
@@ -248,6 +294,7 @@ const WITNESS_ROOTS = `
  * pulsing ring (V4).
  */
 const STILL = `function (only) {
+  ${QUIET_TIME}
   const held = globalThis.${HELD};
   const kept = held ? held.paused : [];
   if (only === null) globalThis.${SEEN} = new Set();
@@ -279,15 +326,19 @@ const STILL = `function (only) {
         const rate = animation.playbackRate;
         animation.pause();
         kept.push({ animation, time, rate, at: performance.now(), name });
-        if (typeof end === "number" && end !== Infinity) {
+        const target = animation.effect ? animation.effect.target : null;
+        const el = held ? held.el : null;
+        const own = !!(target && el && (target === el || target.contains(el) || el.contains(target)));
+        if (inShadow(animation)) {
+          // Inside a shadow tree the guard cannot stop its events: held where no event fires (QUIET_TIME).
+          const quiet = quietTime(animation, own);
+          if (quiet !== null) animation.currentTime = quiet;
+        } else if (typeof end === "number" && end !== Infinity) {
           animation.currentTime = rate < 0 ? 0 : end;
-        } else {
+        } else if (!own) {
           // An infinite one on the element, an ancestor or a descendant may be its ring, and is judged where it is;
           // one anywhere else is set to its start, the same in both screenshots, so it is not read as focus.
-          const target = animation.effect ? animation.effect.target : null;
-          const el = held ? held.el : null;
-          const own = !!(target && el && (target === el || target.contains(el) || el.contains(target)));
-          if (!own) animation.currentTime = 0;
+          animation.currentTime = 0;
         }
       } catch (e) {}
     }
@@ -375,6 +426,7 @@ export const SCROLL_MARK = `function () {
  * not hear. `WITNESS_RESUME` puts all of it back.
  */
 const WITNESS_STILL = `function (only) {
+  ${QUIET_TIME}
   ${WITNESS_ROOTS}
   if (!globalThis.${WITNESS}) globalThis.${WITNESS} = { scrolls: 0, paused: [], sheets: [], heard: new WeakSet() };
   const witness = globalThis.${WITNESS};
@@ -395,7 +447,14 @@ const WITNESS_STILL = `function (only) {
         const rate = animation.playbackRate;
         animation.pause();
         witness.paused.push({ animation, time, rate, at: performance.now() });
-        animation.currentTime = typeof end === "number" && end !== Infinity ? (rate < 0 ? 0 : end) : 0;
+        if (inShadow(animation)) {
+          // Inside a shadow tree the guard cannot stop its events: held where no event fires (QUIET_TIME).
+          // As outside one: a finite one near its end, an infinite one where it looks the same in every iteration.
+          const quiet = quietTime(animation, typeof end === "number" && end !== Infinity);
+          if (quiet !== null) animation.currentTime = quiet;
+        } else {
+          animation.currentTime = typeof end === "number" && end !== Infinity ? (rate < 0 ? 0 : end) : 0;
+        }
       } catch (e) {}
     }
   }
