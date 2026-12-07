@@ -752,7 +752,8 @@ is by the test).
 **Animations (V4).** A ring that comes in by a transition or an animation is judged as it ends. Before each
 screenshot, every running animation and transition of the page, its same-origin frames, every open shadow root
 (a document's `getAnimations()` does not reach into them, checked at Chrome 158) and the shadow roots the element
-is in is paused, its `currentTime` kept, and a finite one is set to its end while paused; a style hides the caret
+is in is paused, its `currentTime` kept, and a finite one is set to its end while paused (but for a caret-color
+transition that hides the caret, *A caret whose colour is changing*, below); a style hides the caret
 and turns transitions off on the focused element for as long as the screenshot takes (Playwright's `style` option,
 which reaches shadow roots and frames). During a screenshot, only the focused element's transitions are off: the
 caret blinks only there, and hiding it starts no transition there, while the rest of the page keeps its transitions,
@@ -819,7 +820,8 @@ Playwright's own `caret: "hide"` is not used either: it writes a `style` attribu
 there, empty, which changed the HTML the trap check quotes.
 
 **A caret whose colour is changing.** Any change to `caret-color` under a running caret-color transition cancels it,
-wherever the change comes from. The style above would make one on the focused element and, inherited, inside it, and
+wherever the change comes from. The style above would make one on the focused element and, inherited, inside it,
+shadow trees included, and
 when the style came off, a new transition would start (issue 317). So when the check's hold holds a caret-color
 transition on the focused element or inside it, the transition itself hides the caret. Its keyframes are set to
 transparent, which outranks every style, and it is held where it was paused, because at its end it would no longer
@@ -827,15 +829,19 @@ apply. That shot's style turns transitions off and leaves `caret-color` alone, a
 the page is put back, the keyframes are put back first, in the step that runs whether the shot worked or not (a test
 makes the screenshot fail, and reads the field's transition with its own keyframes after the scan). Two tests hold a
 focused element and its child, each with a 10 s caret-color transition, through a screenshot and through the
-witness: both read transparent while held, both run on afterwards with their own keyframes, and the page hears no
-event of it. This has two costs:
+witness, and the same for one in a shadow tree inside it: all read transparent while held, all run on afterwards with
+their own keyframes, and the page hears no event of it. One that starts in the moment between the check's read of
+what runs and its hold is not held, and the style still cancels it. This has three costs:
 
 - **A caret can stay visible.** In that case the style hides no caret, so a part of the focused element with no
   caret-color transition of its own, such as a parent whose child alone transitions, keeps its caret in the shot, and
   those pixels can count as a change. Hiding it there would need to know whether a descendant's transitioning value is
   inherited from that element, which a computed style does not say, so the check does not try.
 - **The keyframes read transparent while held.** A page that reads such a transition's `getKeyframes()` while the
-  shot is taken reads transparent. Nothing fires.
+  shot is taken reads transparent.
+- **A change the page makes then starts from transparent.** If the page itself changes caret-color there while the
+  shot is taken, the browser cancels the held transition, as the page's own change would, and the new transition
+  starts from the colour shown then, which is transparent.
 
 **The page is left as it was.** Focus is taken off the element with `blur()` and given back with `focus()`
 (`preventScroll`) in the isolated world. For that moment, a guard (`src/focus-guard.ts`) stops the `blur`,

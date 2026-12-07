@@ -135,8 +135,14 @@ export function screenshotStyle(still: unknown): string {
 const HIDE_CARET = `
   const hideCaret = (animation, store) => {
     if (!store || animation.transitionProperty !== "caret-color" || !animation.effect) return false;
-    const target = animation.effect.target;
-    if (!target || !target.closest(":focus")) return false;
+    // On the focused element or inside it, shadow trees included: caret-color is inherited through them.
+    let inFocus = false;
+    for (let node = animation.effect.target; node && !inFocus; ) {
+      inFocus = !!node.closest(":focus");
+      const root = node.getRootNode();
+      node = root.nodeType === 11 ? root.host : null;
+    }
+    if (!inFocus) return false;
     const keyframes = animation.effect.getKeyframes();
     animation.effect.setKeyframes([{ caretColor: "transparent" }, { caretColor: "transparent" }]);
     store.push({ animation, keyframes });
@@ -325,7 +331,8 @@ const QUIET_TIME = `
  * paused, so a ring that grows in is judged as it ends. A paused animation set to its end is not finished, so
  * no `finish`, `animationend` or `transitionend` event is heard. An infinite one on the element, an ancestor or a
  * descendant is paused where it is (it may be the ring); one anywhere else is set to its start, so it does not differ
- * between the two screenshots.
+ * between the two screenshots. A caret-color transition on the focused element or inside it is held where it was
+ * paused and hides the caret instead (`HIDE_CARET`, issue 317); then it returns "caret", for the screenshot's style.
  * `RESUME` puts every one back. Playwright's own `animations: "disabled"` is not used, because it finishes the
  * finite ones for good and cancels an infinite one back to the element's style without it, which hides a
  * pulsing ring (V4).
