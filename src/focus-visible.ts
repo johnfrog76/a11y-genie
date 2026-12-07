@@ -298,6 +298,12 @@ const QUIET_TIME = `
       return root.nodeType === 11 && root.host !== undefined;
     } catch (e) { return false; }
   };
+  const inDelay = (animation) => {
+    const effect = animation.effect;
+    if (!effect || animation.playbackRate < 0) return false;
+    const local = Number(effect.getComputedTiming().localTime);
+    return Number.isFinite(local) && local < (Number(effect.getTiming().delay) || 0);
+  };
   const quietTime = (animation, own) => {
     const effect = animation.effect;
     if (!effect || animation.playbackRate < 0) return null;
@@ -384,6 +390,9 @@ const STILL = `function (only) {
           // Inside a shadow tree the guard cannot stop its events: held where no event fires (QUIET_TIME).
           const quiet = quietTime(animation, own);
           if (quiet !== null) animation.currentTime = quiet;
+          // On the element, an ancestor or a descendant and still in its delay: its style has not arrived, and the
+          // hold leaves it there, so the stop is not judged (DELAYED, issue 321).
+          else if (own && inDelay(animation)) held.delayed = true;
         } else if (typeof end === "number" && end !== Infinity) {
           animation.currentTime = rate < 0 ? 0 : end;
         } else if (!own) {
@@ -396,6 +405,18 @@ const STILL = `function (only) {
   }
   // "caret": the caret is hidden by a held transition, and the screenshot's style must leave caret-color alone.
   return only === null ? kept.splice(0).map((k) => k.name) : caret ? "caret" : true;
+}`;
+
+/**
+ * Whether `STILL` left an animation on the element, an ancestor or a descendant in its delay inside a shadow tree,
+ * where the hold cannot move it past the delay without firing an event the guard cannot stop (issue 321). Its style
+ * has not arrived, so the screenshot cannot show it, and the stop is *needs review*. Read once, and forgotten.
+ */
+const DELAYED = `function () {
+  const held = globalThis.${HELD};
+  if (!held || !held.delayed) return false;
+  held.delayed = false;
+  return true;
 }`;
 
 /** Puts back what `STILL` held: each animation at the time it was paused at, plus the time since, playing again. */
@@ -742,6 +763,14 @@ const STOPPED_REASON =
   "Not looked at: on this page a scan could not give focus back after it photographed an earlier Tab stop, so " +
   "it took no more screenshots. Tab to it and check that you can see where focus is.";
 
+const DELAYED_REASON =
+  "Not judged: this element is inside a shadow tree, and an animation or transition on it or near it had not " +
+  "started when the screenshot was taken, so a focus style it adds was not captured. Tab to it, wait for any " +
+  "animation to finish, and check that you can see where focus is.";
+
+/** For tests: the reason a stop whose focus style was still in its delay inside a shadow tree is *needs review*. */
+export const DELAYED_REASON_FOR_TESTS = DELAYED_REASON;
+
 const LATE_GUARD_REASON =
   "Not measured: the guard that keeps the page from hearing a scan take focus off an element was not in place " +
   "when the page loaded, so the page's own listeners may have heard the check, and a scan did not blur this " +
@@ -928,7 +957,7 @@ export class FocusVisibleCheck {
     try {
       // Each shot is taken with the page held still, and its styles read in that same stillness, so an animated
       // ring is judged as it ends; the animations are put back before the next thing happens.
-      const shot = async (): Promise<{ png: Buffer; styles: string[][] | undefined }> => {
+      const shot = async (): Promise<{ png: Buffer; styles: string[][] | undefined; delayed: boolean }> => {
         // Which animations are running, read first with nothing held; the guard is told to stop their events
         // before any of them is set to its end, so no event can be dispatched between the two. Those are the
         // ones held; they are let through again once they have been put back and the browser has caught up.
@@ -938,6 +967,7 @@ export class FocusVisibleCheck {
         try {
           // Inside the try: whatever fails after the guard was told, the finally puts the page back and settles it.
           const still = await this.reader.call(STILL, names);
+          const delayed = (await this.reader.call(DELAYED)) === true;
           // `caret: "initial"`: Playwright's own caret hiding writes a style attribute on every field and leaves
           // it behind, empty; the caret is hidden by `NO_TRANSITIONS` instead.
           const png = await this.page.screenshot({
@@ -946,7 +976,7 @@ export class FocusVisibleCheck {
             scale: "css",
             style: screenshotStyle(still),
           });
-          return { png, styles: stylesOf(await this.reader.call(STYLES)) };
+          return { png, styles: stylesOf(await this.reader.call(STYLES)), delayed };
         } finally {
           await this.reader.call(RESUME);
           await this.guard.settle();
@@ -972,6 +1002,9 @@ export class FocusVisibleCheck {
       const b = decodePng(unfocusedShot);
       const share = changedPixels(a, b, PIXEL_TOLERANCE) / (a.width * a.height);
       verdict = verdictOf(share, changedStyles(focusedStyles, unfocusedStyles));
+      // A focus style still in its delay inside a shadow tree was not in the screenshot: no finding rests on it
+      // (issue 321). A stop already needs review keeps its own reason, with what was measured.
+      if (focused.delayed && verdict.kind === "hidden") verdict = { kind: "review", reason: DELAYED_REASON };
       // The witness, with focus given back: a ring the blur could not take away, because the page's own focus
       // handlers draw it and the guard kept them from hearing the blur, still shows against the window before the
       // press. It can only show focus visible.

@@ -11,6 +11,7 @@ import {
   SCROLL_MARK,
   screenshotStyle,
   STILL_FOR_TESTS,
+  DELAYED_REASON_FOR_TESTS,
   WITNESS_RESUME_FOR_TESTS,
   WITNESS_STILL_FOR_TESTS,
   WITNESS_FRAME_MS,
@@ -86,6 +87,19 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
     expect(result.walk?.stops.map((s) => s.selector)).toEqual(["#ring", "#fill", "#name"]);
     expect(finding).toBeUndefined();
     expect(review).toBeUndefined();
+  });
+
+  it("focus-shadow-delayed.html: a ring still in its delay inside a shadow tree is needs review, not a finding", async () => {
+    const { result, finding, review } = await scan("focus-shadow-delayed.html");
+    expect(result.walk?.stops.map((s) => s.selector)).toEqual([
+      "#host >>> #slide",
+      "#host >>> #grow",
+      "#host >>> #now",
+    ]);
+    expect(finding).toBeUndefined();
+    // #slide's transition reads visible through the witness, whose style turns transitions off; #grow's animation does not.
+    expect(review?.elements.map((e) => e.selector)).toEqual(["#host >>> #grow"]);
+    for (const element of review?.elements ?? []) expect(element.reason).toBe(DELAYED_REASON_FOR_TESTS);
   });
 
   it("focus-marked.html: a ring drawn from a mark the page's focus handlers set is seen; a bare one beside it is not", async () => {
