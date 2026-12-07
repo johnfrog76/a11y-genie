@@ -7,6 +7,7 @@ import { FocusGuard } from "../../src/focus-guard.js";
 import {
   HELD_FOR_TESTS,
   MAX_SCREENSHOT_STOPS,
+  NO_TRANSITIONS_FOR_TESTS,
   RESUME_FOR_TESTS,
   SCROLL_MARK,
   STILL_FOR_TESTS,
@@ -350,6 +351,93 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
       });
     });
   }
+  // Issue 308: the guard stopped every event of an animation the check held, so a page that cancelled a held
+  // transition, by setting the property outright during a screenshot, did not hear its own cancel. A screenshot's
+  // hold cancels nothing itself, so that cancel is let through now.
+  it("a held transition the page cancels during a screenshot's hold is heard to cancel, as without the check", async () => {
+    await withBrowser(TEST_CHANNEL, async (browser) => {
+      const context = await browser.newContext();
+      const tab = await context.newPage();
+      await FocusGuard.install(tab);
+      await tab.goto(server.url("focus-hidden.html"));
+      const guard = await FocusGuard.of(tab);
+      await tab.evaluate(`(async () => {
+        const style = document.createElement("style");
+        style.textContent = "#fading { width: 50px; height: 50px; transition: opacity 10s linear; }" +
+          " #fading.fade { opacity: 0; } #fading.set { opacity: 0.5; transition: none; }";
+        document.head.append(style);
+        const el = document.createElement("div");
+        el.id = "fading";
+        document.body.append(el);
+        window.heard = [];
+        for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+          window.addEventListener(type, (event) => window.heard.push(type + " " + event.propertyName), true);
+        }
+        el.getBoundingClientRect();
+        el.classList.add("fade");
+        await new Promise((done) => setTimeout(done, 100));
+        // The check's own hold, as it runs it: it reads what runs, the guard keeps those, then they are held.
+        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el, paused: [] };
+        (${STILL_FOR_TESTS})(null);
+      })()`);
+      await guard.still(["opacity"]);
+      await tab.evaluate(`(async () => {
+        (${STILL_FOR_TESTS})(["opacity"]);
+        // While it is held, the page sets the opacity outright, which cancels the transition.
+        const el = document.getElementById("fading");
+        el.classList.add("set");
+        getComputedStyle(el).opacity;
+        await new Promise((done) => setTimeout(done, 100));
+        (${RESUME_FOR_TESTS})();
+      })()`);
+      await guard.settle();
+      const heard = await tab.evaluate("new Promise((done) => setTimeout(() => done(window.heard), 200))");
+      expect(heard).toEqual(["transitionrun opacity", "transitionstart opacity", "transitioncancel opacity"]);
+    });
+  });
+  // The one cancel a screenshot's hold makes itself: hiding the caret changes the focused element's caret-color, which
+  // cancels a caret-color transition running there. That cancel stays unheard. What the change starts when the style
+  // comes off is issue 317's.
+  it("a caret-color transition the screenshot's caret hiding cancels is not heard to cancel", async () => {
+    await withBrowser(TEST_CHANNEL, async (browser) => {
+      const context = await browser.newContext();
+      const tab = await context.newPage();
+      await FocusGuard.install(tab);
+      await tab.goto(server.url("focus-hidden.html"));
+      const guard = await FocusGuard.of(tab);
+      const names = (await tab.evaluate(`(async () => {
+        const style = document.createElement("style");
+        style.textContent = "#field { caret-color: #000000; transition: caret-color 10s linear; }" +
+          " #field:focus { caret-color: #ff0000; }";
+        document.head.append(style);
+        const field = document.createElement("input");
+        field.id = "field";
+        document.body.append(field);
+        window.heard = [];
+        for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+          window.addEventListener(type, (event) => window.heard.push(type + " " + event.propertyName), true);
+        }
+        field.focus();
+        await new Promise((done) => setTimeout(done, 100));
+        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: field, paused: [] };
+        return (${STILL_FOR_TESTS})(null);
+      })()`)) as string[];
+      expect(names).toEqual(["caret-color"]);
+      await guard.still(names);
+      await tab.evaluate(`(${STILL_FOR_TESTS})(${JSON.stringify(names)})`);
+      await tab.screenshot({ caret: "initial", style: NO_TRANSITIONS_FOR_TESTS });
+      await tab.evaluate(`(async () => {
+        await new Promise((done) => setTimeout(done, 100));
+        (${RESUME_FOR_TESTS})();
+      })()`);
+      await guard.settle();
+      const heard = (await tab.evaluate(
+        "new Promise((done) => setTimeout(() => done(window.heard), 200))",
+      )) as string[];
+      expect(heard.slice(0, 2)).toEqual(["transitionrun caret-color", "transitionstart caret-color"]);
+      expect(heard).not.toContain("transitioncancel caret-color");
+    });
+  });
   // Issue #193: the guard stopped the events of every animation under a name the check held, so a transition the
   // page started itself, under that name, while the page was held, went unheard. Only the events of the animations
   // the check holds are stopped now; a transition the page starts meanwhile, on the same property, is heard whole.
