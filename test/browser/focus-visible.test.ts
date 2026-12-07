@@ -7,9 +7,9 @@ import { FocusGuard } from "../../src/focus-guard.js";
 import {
   HELD_FOR_TESTS,
   MAX_SCREENSHOT_STOPS,
-  NO_TRANSITIONS_FOR_TESTS,
   RESUME_FOR_TESTS,
   SCROLL_MARK,
+  screenshotStyle,
   STILL_FOR_TESTS,
   WITNESS_RESUME_FOR_TESTS,
   WITNESS_STILL_FOR_TESTS,
@@ -395,65 +395,134 @@ describe.skipIf(!hasBrowser)("focus visible (skipped where the test browser is n
       expect(heard).toEqual(["transitionrun opacity", "transitionstart opacity", "transitioncancel opacity"]);
     });
   });
-  // The cancels a screenshot's hold makes itself: hiding the caret changes caret-color on the focused element and,
-  // inherited, inside it, which cancels a caret-color transition running there. Those cancels stay unheard. What the
-  // change starts when the style comes off is issue 317's.
-  it("caret-color transitions the screenshot's caret hiding cancels, on the focused element and inside it, are not heard to cancel", async () => {
+  // Issue 317: the screenshot's style hid the caret by changing caret-color, which cancelled a caret-color transition
+  // running on the focused element or, inherited, inside it, and started a new one when the style came off. A held
+  // caret-color transition there now hides the caret itself, by its keyframes, and the style leaves caret-color alone.
+  for (const hold of ["a screenshot's hold", "the witness's hold"] as const) {
+    it(`${hold} hides the caret through a held caret-color transition, and the page hears nothing of it`, async () => {
+      await withBrowser(TEST_CHANNEL, async (browser) => {
+        const context = await browser.newContext();
+        const tab = await context.newPage();
+        await FocusGuard.install(tab);
+        await tab.goto(server.url("focus-hidden.html"));
+        const guard = await FocusGuard.of(tab);
+        // A focused element, two children, and a span in the shadow tree of one of them, each with a 10 s caret-color transition;
+        // the children's and the span's colours are inherited.
+        await tab.evaluate(`(async () => {
+          const style = document.createElement("style");
+          style.textContent = "#box { caret-color: #000000; } #box, #box * { transition: caret-color 10s linear; }" +
+            " #box:focus { caret-color: #ff0000; }";
+          document.head.append(style);
+          const box = document.createElement("div");
+          box.id = "box";
+          box.tabIndex = 0;
+          box.contentEditable = "true";
+          const child = document.createElement("span");
+          child.id = "child";
+          child.textContent = "text";
+          const chip = document.createElement("span");
+          chip.id = "chip";
+          const root = chip.attachShadow({ mode: "open" });
+          root.innerHTML = "<style>span { transition: caret-color 10s linear; }</style><span id=inner>inner</span>";
+          box.append(child, chip);
+          document.body.append(box);
+          window.heard = [];
+          // On the window and in the shadow root: the shadow tree's events are not composed.
+          for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+            for (const target of [window, root]) {
+              target.addEventListener(type, (event) => window.heard.push(type + " " + event.target.id), true);
+            }
+          }
+          box.focus();
+          await new Promise((done) => setTimeout(done, 100));
+          window.held = [...document.getAnimations(), ...root.getAnimations()];
+          window.keyframes = () => window.held.map((animation) =>
+            animation.effect.target.id + " " + animation.effect.getKeyframes().map((frame) => frame.caretColor).join(" "));
+          const inner = root.getElementById("inner");
+          window.colours = () => [box, child, chip, inner].map((el) => el.id + " " + getComputedStyle(el).caretColor);
+          window.before = window.keyframes();
+          globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: box, paused: [] };
+        })()`);
+        const [still, resume] =
+          hold === "a screenshot's hold"
+            ? [STILL_FOR_TESTS, RESUME_FOR_TESTS]
+            : [WITNESS_STILL_FOR_TESTS, WITNESS_RESUME_FOR_TESTS];
+        const names = (await tab.evaluate(`(${still})(null)`)) as string[];
+        expect(names).toEqual(["caret-color", "caret-color", "caret-color", "caret-color"]);
+        await guard.still(names);
+        const result = await tab.evaluate(`(${still})(${JSON.stringify(names)})`);
+        const during = (await tab.evaluate("window.colours()")) as string[];
+        if (hold === "a screenshot's hold") {
+          expect(result).toBe("caret");
+          await tab.screenshot({ caret: "initial", style: screenshotStyle(result) });
+        }
+        const after = (await tab.evaluate(`(async () => {
+          await new Promise((done) => setTimeout(done, 100));
+          (${resume})();
+          return {
+            before: window.before,
+            keyframes: window.keyframes(),
+            states: window.held.map((animation) => animation.effect.target.id + " " + animation.playState),
+          };
+        })()`)) as { before: string[]; keyframes: string[]; states: string[] };
+        await guard.settle();
+        const heard = (await tab.evaluate(
+          "new Promise((done) => setTimeout(() => done(window.heard), 200))",
+        )) as string[];
+        // Hidden while held, on the element, on its child and in the shadow tree.
+        expect(during).toEqual([
+          "box rgba(0, 0, 0, 0)",
+          "child rgba(0, 0, 0, 0)",
+          "chip rgba(0, 0, 0, 0)",
+          "inner rgba(0, 0, 0, 0)",
+        ]);
+        // Its own keyframes back, and running on, neither cancelled nor started again.
+        expect(after.keyframes).toEqual(after.before);
+        expect(after.states.sort()).toEqual([
+          "box running",
+          "child running",
+          "chip running",
+          "inner running",
+        ]);
+        expect(heard.sort()).toEqual([
+          "transitionrun box",
+          "transitionrun child",
+          "transitionrun chip",
+          "transitionrun inner",
+          "transitionstart box",
+          "transitionstart child",
+          "transitionstart chip",
+          "transitionstart inner",
+        ]);
+      });
+    });
+  }
+  // The keyframes are the page's own: a screenshot that fails still puts them back.
+  it("focus-caret-running.html: a caret-color transition's keyframes are put back when the screenshot fails", async () => {
     await withBrowser(TEST_CHANNEL, async (browser) => {
       const context = await browser.newContext();
+      const attempted = await guardContext(context, server.origin);
       const tab = await context.newPage();
       await FocusGuard.install(tab);
-      await tab.goto(server.url("focus-hidden.html"));
-      const guard = await FocusGuard.of(tab);
-      const names = (await tab.evaluate(`(async () => {
-        const style = document.createElement("style");
-        style.textContent = "#box { caret-color: #000000; } #box, #box * { transition: caret-color 10s linear; }" +
-          " #box:focus { caret-color: #ff0000; }";
-        document.head.append(style);
-        const box = document.createElement("div");
-        box.id = "box";
-        box.tabIndex = 0;
-        box.contentEditable = "true";
-        const child = document.createElement("span");
-        child.id = "child";
-        child.textContent = "text";
-        box.append(child);
-        document.body.append(box);
-        window.heard = [];
-        for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
-          window.addEventListener(type, (event) => window.heard.push(type + " " + event.target.id), true);
-        }
-        box.focus();
-        await new Promise((done) => setTimeout(done, 100));
-        globalThis[${JSON.stringify(HELD_FOR_TESTS)}] = { el: box, paused: [] };
-        return (${STILL_FOR_TESTS})(null);
-      })()`)) as string[];
-      expect(names).toEqual(["caret-color", "caret-color"]);
-      await guard.still(names);
-      await tab.evaluate(`
-        window.held = document.getAnimations();
-        (${STILL_FOR_TESTS})(${JSON.stringify(names)});
-      `);
-      await tab.screenshot({ caret: "initial", style: NO_TRANSITIONS_FOR_TESTS });
-      // The hiding did cancel both held transitions: the test is of the cancels it makes.
-      const states = (await tab.evaluate(`(async () => {
-        await new Promise((done) => setTimeout(done, 100));
-        const states = window.held.map((animation) => animation.effect.target.id + " " + animation.playState);
-        (${RESUME_FOR_TESTS})();
-        return states;
-      })()`)) as string[];
-      expect(states.sort()).toEqual(["box idle", "child idle"]);
-      await guard.settle();
-      const heard = (await tab.evaluate(
-        "new Promise((done) => setTimeout(() => done(window.heard), 200))",
-      )) as string[];
-      expect(heard.slice(0, 4).sort()).toEqual([
-        "transitionrun box",
-        "transitionrun child",
-        "transitionstart box",
-        "transitionstart child",
-      ]);
-      expect(heard.filter((event) => event.startsWith("transitioncancel"))).toEqual([]);
+      await tab.goto(server.url("focus-caret-running.html"));
+      // The screenshot fails, after reading the keyframes as they are when it is taken: hidden.
+      let whenTaken: string[] | null = null;
+      const failing = tab as unknown as { screenshot: () => Promise<Buffer> };
+      failing.screenshot = async () => {
+        whenTaken = JSON.parse((await tab.evaluate("window.report()")) as string) as string[] | null;
+        throw new Error("the screenshot failed");
+      };
+      const result = await scanPage(tab, undefined, ["wcag2a", "best-practice", "wcag2aa"], {
+        maxTabs: 1000,
+      });
+      const keyframes = JSON.parse((await tab.evaluate("window.report()")) as string) as string[] | null;
+      expect(attempted).toEqual([]);
+      // The check reached the field, and its screenshot failed there.
+      expect(
+        result.needsReview.find((n) => n.rule.id === "focus-visible")?.elements.map((e) => e.selector),
+      ).toEqual(["#name"]);
+      expect(whenTaken).toEqual(["transparent", "transparent"]);
+      expect(keyframes).toEqual(["rgb(0, 0, 0)", "rgb(204, 0, 0)"]);
     });
   });
   // Issue #193: the guard stopped the events of every animation under a name the check held, so a transition the

@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  Fixture: a text field whose caret changes colour over 10 s when it gains focus, and a ring on focus. The page keeps
+  the caret-color transition its first focus starts, so a test can read that transition's keyframes after the scan.
+  Issue 317: the check hides the caret through that transition's keyframes while it takes a screenshot, and must put
+  them back, even when the screenshot fails.
+  Must fire:     nothing: the ring is seen
+  Must not fire: genie/focus-visible; any axe-core rule
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A field whose caret changes colour on focus</title>
+    <style>
+      input { caret-color: #000000; transition: caret-color 10s linear; outline: none; }
+      input:focus { caret-color: #cc0000; outline: 3px solid #000000; outline-offset: 2px; }
+    </style>
+  </head>
+  <body style="background: #ffffff; color: #000000">
+    <main>
+      <h1>A field whose caret changes colour on focus</h1>
+      <p><label>Name <input id="name" type="text" value="Ada" /></label></p>
+    </main>
+    <script>
+      const field = document.getElementById("name");
+      field.addEventListener("focus", () => {
+        if (window.caret) return;
+        window.caret = field.getAnimations().find((animation) => animation.transitionProperty === "caret-color");
+      });
+      window.report = () =>
+        JSON.stringify(window.caret ? window.caret.effect.getKeyframes().map((frame) => frame.caretColor) : null);
+    </script>
+  </body>
+</html>

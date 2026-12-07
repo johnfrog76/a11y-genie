@@ -112,6 +112,49 @@ const NO_TRANSITIONS_CSS =
   "caret-color: transparent !important; }";
 const NO_TRANSITIONS = NO_TRANSITIONS_CSS;
 
+/**
+ * The same style without the caret, for a shot in which a held caret-color transition hides it instead
+ * (`HIDE_CARET`): changing caret-color under a running caret-color transition cancels it (issue 317).
+ */
+const CARET_KEPT_CSS =
+  ":focus, :focus::before, :focus::after { transition-duration: 0s !important; transition-delay: 0s !important; }";
+
+/** The style for a screenshot, by what `STILL` returned: without the caret when a held transition hides it. */
+export function screenshotStyle(still: unknown): string {
+  return still === "caret" ? CARET_KEPT_CSS : NO_TRANSITIONS;
+}
+
+/**
+ * Hides the caret through a held caret-color transition on the focused element or inside it (issue 317). Any change
+ * to caret-color under a running caret-color transition cancels it, and the screenshot style would change it on the
+ * focused element and, inherited, inside it; then, when the style came off, a new transition would start. A
+ * transition outranks every style, so its keyframes, set to transparent, hide the caret with no change to the style
+ * under it. It is held where it was paused, not at its end, where it would no longer apply. Each one's own keyframes
+ * are kept in \`store\`, and put back by \`showCaret\` before anything else.
+ */
+const HIDE_CARET = `
+  const hideCaret = (animation, store) => {
+    if (!store || animation.transitionProperty !== "caret-color" || !animation.effect) return false;
+    // On the focused element or inside it, shadow trees included: caret-color is inherited through them.
+    let inFocus = false;
+    for (let node = animation.effect.target; node && !inFocus; ) {
+      inFocus = !!node.closest(":focus");
+      const root = node.getRootNode();
+      node = root.nodeType === 11 ? root.host : null;
+    }
+    if (!inFocus) return false;
+    const keyframes = animation.effect.getKeyframes();
+    animation.effect.setKeyframes([{ caretColor: "transparent" }, { caretColor: "transparent" }]);
+    store.push({ animation, keyframes });
+    return true;
+  };
+  const showCaret = (store) => {
+    for (const { animation, keyframes } of (store || []).splice(0)) {
+      try { animation.effect.setKeyframes(keyframes); } catch (e) {}
+    }
+  };
+`;
+
 /** The name, in the isolated world's own global object, under which the element and the event guard are kept. */
 const HELD = "__a11yGenieFocusHeld";
 
@@ -290,15 +333,19 @@ const QUIET_TIME = `
  * paused, so a ring that grows in is judged as it ends. A paused animation set to its end is not finished, so
  * no `finish`, `animationend` or `transitionend` event is heard. An infinite one on the element, an ancestor or a
  * descendant is paused where it is (it may be the ring); one anywhere else is set to its start, so it does not differ
- * between the two screenshots.
+ * between the two screenshots. A caret-color transition on the focused element or inside it is held where it was
+ * paused and hides the caret instead (`HIDE_CARET`, issue 317); then it returns "caret", for the screenshot's style.
  * `RESUME` puts every one back. Playwright's own `animations: "disabled"` is not used, because it finishes the
  * finite ones for good and cancels an infinite one back to the element's style without it, which hides a
  * pulsing ring (V4).
  */
 const STILL = `function (only) {
   ${QUIET_TIME}
+  ${HIDE_CARET}
   const held = globalThis.${HELD};
   const kept = held ? held.paused : [];
+  if (held && !held.caret) held.caret = [];
+  let caret = false;
   if (only === null) globalThis.${SEEN} = new Set();
   const seen = globalThis.${SEEN} || new Set();
   // Every open shadow root and same-origin frame, since a document's getAnimations() does not reach into shadow
@@ -328,6 +375,8 @@ const STILL = `function (only) {
         const rate = animation.playbackRate;
         animation.pause();
         kept.push({ animation, time, rate, at: performance.now(), name });
+        // A caret-color transition that hides the caret stays where it was paused: at its end it would no longer apply.
+        if (hideCaret(animation, held ? held.caret : null)) { caret = true; continue; }
         const target = animation.effect ? animation.effect.target : null;
         const el = held ? held.el : null;
         const own = !!(target && el && (target === el || target.contains(el) || el.contains(target)));
@@ -345,13 +394,17 @@ const STILL = `function (only) {
       } catch (e) {}
     }
   }
-  return only === null ? kept.splice(0).map((k) => k.name) : true;
+  // "caret": the caret is hidden by a held transition, and the screenshot's style must leave caret-color alone.
+  return only === null ? kept.splice(0).map((k) => k.name) : caret ? "caret" : true;
 }`;
 
 /** Puts back what `STILL` held: each animation at the time it was paused at, plus the time since, playing again. */
 const RESUME = `function () {
+  ${HIDE_CARET}
   const held = globalThis.${HELD};
   if (!held) return;
+  // First, so that whatever else fails, the page's own keyframes are back.
+  showCaret(held.caret);
   for (const { animation, time, rate, at } of held.paused.splice(0)) {
     try {
       // Cancelled while it was held: the page changed the style under it. It is the page's to start again, not the
@@ -430,8 +483,11 @@ export const SCROLL_MARK = `function () {
 const WITNESS_STILL = `function (only) {
   ${QUIET_TIME}
   ${WITNESS_ROOTS}
+  ${HIDE_CARET}
   if (!globalThis.${WITNESS}) globalThis.${WITNESS} = { scrolls: 0, paused: [], sheets: [], heard: new WeakSet() };
   const witness = globalThis.${WITNESS};
+  if (!witness.caret) witness.caret = [];
+  let caret = false;
   const names = [];
   if (only === null) globalThis.${SEEN} = new Set();
   const seen = globalThis.${SEEN} || new Set();
@@ -449,6 +505,7 @@ const WITNESS_STILL = `function (only) {
         const rate = animation.playbackRate;
         animation.pause();
         witness.paused.push({ animation, time, rate, at: performance.now() });
+        if (hideCaret(animation, witness.caret)) { caret = true; continue; }
         if (inShadow(animation)) {
           // Inside a shadow tree the guard cannot stop its events: held where no event fires (QUIET_TIME).
           // As outside one: a finite one near its end, an infinite one where it looks the same in every iteration.
@@ -465,7 +522,7 @@ const WITNESS_STILL = `function (only) {
     try {
       const view = (root.ownerDocument || root).defaultView;
       const sheet = new view.CSSStyleSheet();
-      sheet.replaceSync(${JSON.stringify(NO_TRANSITIONS_CSS)});
+      sheet.replaceSync(caret ? ${JSON.stringify(CARET_KEPT_CSS)} : ${JSON.stringify(NO_TRANSITIONS_CSS)});
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       witness.sheets.push({ root, sheet });
     } catch (e) {}
@@ -490,8 +547,11 @@ const VIEW = `function () {
 
 /** Puts back what `WITNESS_STILL` held, as `RESUME` does, and takes its style away. */
 const WITNESS_RESUME = `function () {
+  ${HIDE_CARET}
   const witness = globalThis.${WITNESS};
   if (!witness) return;
+  // First, so that whatever else fails, the page's own keyframes are back.
+  showCaret(witness.caret);
   for (const { root, sheet } of witness.sheets.splice(0)) {
     try { root.adoptedStyleSheets = root.adoptedStyleSheets.filter((s) => s !== sheet); } catch (e) {}
   }
@@ -581,7 +641,6 @@ export const STILL_FOR_TESTS = STILL;
 export const RESUME_FOR_TESTS = RESUME;
 export const WITNESS_STILL_FOR_TESTS = WITNESS_STILL;
 export const WITNESS_RESUME_FOR_TESTS = WITNESS_RESUME;
-export const NO_TRANSITIONS_FOR_TESTS = NO_TRANSITIONS;
 
 /** The element's box in the top page's window, and the window's size, as read and checked. */
 interface Box {
@@ -878,14 +937,14 @@ export class FocusVisibleCheck {
         await this.guard.still(names);
         try {
           // Inside the try: whatever fails after the guard was told, the finally puts the page back and settles it.
-          await this.reader.call(STILL, names);
+          const still = await this.reader.call(STILL, names);
           // `caret: "initial"`: Playwright's own caret hiding writes a style attribute on every field and leaves
           // it behind, empty; the caret is hidden by `NO_TRANSITIONS` instead.
           const png = await this.page.screenshot({
             clip,
             caret: "initial",
             scale: "css",
-            style: NO_TRANSITIONS,
+            style: screenshotStyle(still),
           });
           return { png, styles: stylesOf(await this.reader.call(STYLES)) };
         } finally {
