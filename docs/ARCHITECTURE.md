@@ -793,8 +793,8 @@ iteration boundary, so no event fires at all. A finite animation or transition o
 descendant is held 1 ms before the end of its current iteration, so a ring inside a shadow tree is judged 1 ms
 before its end; one beside the element, and an infinite one beside it, is held at its first keyframe within its
 current iteration (its start, or 1 ms before the end of an iteration that runs backwards), the same in both
-screenshots; one still in its delay, one played backwards, and an infinite one on the element are held where they
-are. Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the
+screenshots; one still in its delay, one played backwards, one with no length, one on the element already within 1 ms
+of the end of its iteration, and an infinite one on the element are held where they are. Three tests hold a transition, an animation of three iterations and an infinite one in a shadow root, and the
 root's own listener hears nothing of the hold. The
 styles of the focused and the
 unfocused element are read inside the same stillness, so an animated ring is judged as it ends
